@@ -18,11 +18,13 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextArea;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
+import com.badlogic.gdx.utils.Align;
 import de.isuret.polos.aopi.session.CachedHotbits;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -46,6 +48,7 @@ public class TextPage extends Table {
     private final TextArea input;
     private final Table result;
     private final Label details;
+    private final Table summary = new Table();
     private final Label status;
     private final TextButton analyzeButton;
     private final TextButton revealButton;
@@ -138,6 +141,10 @@ public class TextPage extends Table {
         details.setName("text-gv-details");
         details.setWrap(true);
         add(details).row();
+
+        summary.setName("text-gv-summary");
+        summary.top().right();
+        add(summary).row();
     }
 
     public void analyze() {
@@ -145,6 +152,7 @@ public class TextPage extends Table {
             return;
         }
         String text = input.getText().replace("\r\n", "\n").replace('\r', '\n');
+        summary.clearChildren();
         Matcher matcher = WORD.matcher(text);
         List<WordValue> words = new ArrayList<>();
         while (matcher.find()) {
@@ -376,6 +384,7 @@ public class TextPage extends Table {
                     wordValues = List.of();
                     revealCount = 0;
                     result.clearChildren();
+                    summary.clearChildren();
                     details.setText("");
                     status.setText("Loaded " + file.name() + ". Click ANALYZE to check its words.");
                     busy = false;
@@ -449,8 +458,50 @@ public class TextPage extends Table {
             lineStart = lineEnd + 1;
         }
         details.setText(values.toString());
+        showSummary(words);
         status.setText("Checked " + words.size() + " words | Reveals: " + revealCount
                 + " | GV range " + minimum + "–" + maximum);
+    }
+
+    static List<WordValue> topHits(List<WordValue> words) {
+        return words.stream()
+                .sorted(Comparator.comparingLong(WordValue::gv).reversed())
+                .limit(10)
+                .toList();
+    }
+
+    private void showSummary(List<WordValue> words) {
+        summary.clearChildren();
+        if (words.isEmpty()) {
+            return;
+        }
+        summary.add(new Label("Top 10 GV hits", skin, "accent")).colspan(3).left().padBottom(4).row();
+        addSummaryRow("#", "WORD", "GV", "352843");
+        int rank = 1;
+        for (WordValue hit : topHits(words)) {
+            String background = rank % 2 == 0 ? "211C2D" : "292238";
+            addSummaryRow(Integer.toString(rank), hit.text(), Long.toString(hit.gv()), background);
+            rank++;
+        }
+    }
+
+    private void addSummaryRow(String rank, String word, String gv, String background) {
+        var drawable = skin.newDrawable("white", Color.valueOf(background));
+        drawable.setLeftWidth(7);
+        drawable.setRightWidth(7);
+        drawable.setTopHeight(3);
+        drawable.setBottomHeight(3);
+        Label.LabelStyle style = new Label.LabelStyle(skin.get(Label.LabelStyle.class));
+        style.background = drawable;
+        Label number = new Label(rank, style);
+        number.setAlignment(Align.right);
+        summary.add(number).fill();
+        Label label = new Label(word, style);
+        label.setEllipsis(true);
+        summary.add(label).fill().minWidth(120).maxWidth(360);
+        Label score = new Label(gv, style);
+        score.setAlignment(Align.right);
+        summary.add(score).fill().row();
     }
 
     private void showPlainText(String text) {
@@ -515,6 +566,6 @@ public class TextPage extends Table {
         }
     }
 
-    private record WordValue(int start, int end, String text, long gv) {
+    record WordValue(int start, int end, String text, long gv) {
     }
 }

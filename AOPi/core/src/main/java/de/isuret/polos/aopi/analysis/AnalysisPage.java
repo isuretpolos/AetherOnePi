@@ -26,6 +26,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -53,6 +54,7 @@ public class AnalysisPage extends Table {
     private final Label targetVitality;
     private final TextField filter;
     private final AnalysisResultsTable results;
+    private final Table summary = new Table();
     private final Table commands = new Table();
     private final Table information = new Table();
     private final TextButton stop;
@@ -174,6 +176,9 @@ public class AnalysisPage extends Table {
         resultColumns.setFadeScrollBars(false);
         resultColumns.setOverscroll(false, false);
         add(resultColumns).minHeight(com.badlogic.gdx.scenes.scene2d.ui.Value.prefHeight).row();
+        summary.setName("analysis-summary");
+        summary.top().right();
+        add(summary).row();
         String starter = Gdx.files.internal("analysis/ANALYSIS_TIME.txt").readString("UTF-8");
         runJob(() -> {
             rates.ensureStarter(starter);
@@ -348,6 +353,7 @@ public class AnalysisPage extends Table {
     private void rebuildResults() {
         queueButtons.clear();
         results.clearChildren();
+        summary.clearChildren();
         results.setNextRate(null);
         targetVitality.setText("Target GV: " + (result == null || result.generalVitality() == null
                 ? "--" : result.generalVitality()));
@@ -371,6 +377,7 @@ public class AnalysisPage extends Table {
         }
         addResultCell("", "352843", false, false);
         results.row();
+        AnalysisSummary counts = new AnalysisSummary();
         int shown = 0;
         int nextRate = AnalysisEngine.nextVitalityRate(result);
         for (int index : sortColumn.indices(result, sortDescending)) {
@@ -378,6 +385,7 @@ public class AnalysisPage extends Table {
             if (!(row.name() + " " + row.classification() + " " + row.subfamily()).toLowerCase(Locale.ROOT).contains(query)) {
                 continue;
             }
+            counts.add(row.classification(), row.subfamily());
             shown++;
             String background = shown % 2 == 0 ? "211C2D" : "292238";
             addResultCell(Integer.toString(index + 1), background, false, true);
@@ -425,7 +433,27 @@ public class AnalysisPage extends Table {
         }
         if (shown == 0) {
             results.add(paragraph("No rates match the filter.")).colspan(AnalysisResultSort.values().length + 1).growX();
+        } else if (counts.hasData()) {
+            summary.add(new Label("Summary of Classification and Subfamily", skin, "accent"))
+                    .colspan(2).left().padBottom(4).row();
+            summary.add(hitTable("CLASSIFICATION", counts.classifications())).top().padRight(12);
+            summary.add(hitTable("SUBFAMILY", counts.subfamilies())).top();
         }
+    }
+
+    private Table hitTable(String heading, Map<String, Integer> counts) {
+        Table table = new Table();
+        addCell(table, heading, "352843", true, false);
+        addCell(table, "HITS", "352843", false, true);
+        table.row();
+        int index = 0;
+        for (var entry : counts.entrySet()) {
+            String background = index++ % 2 == 0 ? "292238" : "211C2D";
+            addCell(table, entry.getKey(), background, true, false);
+            addCell(table, entry.getValue().toString(), background, false, true);
+            table.row();
+        }
+        return table;
     }
 
     private void selectList(String id) {
@@ -440,6 +468,10 @@ public class AnalysisPage extends Table {
 
     /** Shared table columns keep every result on one compact line, without card padding. */
     private Label addResultCell(String text, String background, boolean expand, boolean numeric) {
+        return addCell(results, text, background, expand, numeric);
+    }
+
+    private Label addCell(Table table, String text, String background, boolean expand, boolean numeric) {
         var drawable = skin.newDrawable("white", Color.valueOf(background));
         drawable.setLeftWidth(7);
         drawable.setRightWidth(7);
@@ -449,7 +481,7 @@ public class AnalysisPage extends Table {
         style.background = drawable;
         Label label = new Label(text, style);
         label.setAlignment(numeric ? Align.right : Align.left);
-        var cell = results.add(label).fill().minWidth(com.badlogic.gdx.scenes.scene2d.ui.Value.prefWidth);
+        var cell = table.add(label).fill().minWidth(com.badlogic.gdx.scenes.scene2d.ui.Value.prefWidth);
         if (expand) {
             cell.expandX();
         }
