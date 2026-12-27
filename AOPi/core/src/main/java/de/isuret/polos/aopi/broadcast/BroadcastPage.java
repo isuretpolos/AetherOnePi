@@ -116,6 +116,7 @@ public class BroadcastPage extends Table {
                 useRates(result.rows().stream().map(AnalysisResult.Row::name).toList());
             }
         }));
+        actions.addActor(button("SUPER FAST REPEATER", "broadcast-super-fast-repeater", this::startSuperFastRepeater));
         actions.addActor(button("ADD TO QUEUE", "broadcast-add", () -> enqueue(false)));
         start = button("BROADCAST NOW", "broadcast-start", () -> {
             if (service.queued().isEmpty()) {
@@ -272,6 +273,20 @@ public class BroadcastPage extends Table {
 
     private void enqueue(boolean run) {
         enqueue(signature.getText().lines().map(String::strip).filter(line -> !line.isEmpty()).toList(), run);
+    }
+
+    private void startSuperFastRepeater() {
+        String rate = signature.getText().strip().replaceAll("\\s+", " ");
+        if (rate.isEmpty()) {
+            status.setText("Enter a rate before starting the repeater.");
+            return;
+        }
+        SuperFastRepeaterDialog dialog = new SuperFastRepeaterDialog(skin, rate, () ->
+                status.setText("Super fast repeater stopped."));
+        dialog.setFillParent(true);
+        dialog.key(Input.Keys.ESCAPE, "stop");
+        dialog.button("STOP REPEATER", "stop");
+        dialog.show(getStage());
     }
 
     /** Append one rate using the current duration/multiplier, without starting or replacing the queue. */
