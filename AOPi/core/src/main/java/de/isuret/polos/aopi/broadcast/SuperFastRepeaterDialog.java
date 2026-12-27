@@ -2,6 +2,7 @@ package de.isuret.polos.aopi.broadcast;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Widget;
@@ -66,6 +67,28 @@ final class SuperFastRepeaterDialog extends Dialog {
         }
     }
 
+    static int lineEnd(BitmapFont.BitmapFontData font, String frame, int start, float width) {
+        float used = 0;
+        BitmapFont.Glyph previous = null;
+        for (int index = start; index < frame.length(); index++) {
+            char character = frame.charAt(index);
+            BitmapFont.Glyph glyph = font.getGlyph(character);
+            if (glyph == null) {
+                glyph = font.missingGlyph;
+            }
+            if (glyph == null) {
+                continue;
+            }
+            int kerning = previous == null ? 0 : previous.getKerning(character);
+            used += (glyph.xadvance + kerning) * font.scaleX;
+            if (used > width) {
+                return Math.max(start + 1, index);
+            }
+            previous = glyph;
+        }
+        return frame.length();
+    }
+
     private static final class RepeaterVisual extends Widget {
 
         private static final Color FIRST_COLOR = new Color(0.45f, 0.95f, 1f, 1f);
@@ -90,21 +113,22 @@ final class SuperFastRepeaterDialog extends Dialog {
 
             var font = skin.getFont("default-font");
             Color originalFontColor = new Color(font.getColor());
-            float advance = Math.max(1, font.getData().getGlyph('M').xadvance);
+            float lineWidth = getWidth() * 0.95f;
             float lineHeight = Math.max(1, font.getLineHeight());
-            int columns = Math.max(1, (int) Math.ceil(getWidth() / advance) + 1);
             int rows = Math.max(1, (int) Math.ceil(getHeight() / lineHeight));
             String first = firstFrame.get();
             String second = secondFrame.get();
 
+            int offset = 0;
             for (int row = 0; row < rows; row++) {
                 String frame = row % 2 == 0 ? first : second;
                 Color color = row % 2 == 0 ? FIRST_COLOR : SECOND_COLOR;
-                int start = (int) ((long) row * columns % frame.length());
-                String line = frame.substring(start, Math.min(frame.length(), start + columns));
+                int start = offset % frame.length();
+                int end = lineEnd(font.getData(), frame, start, lineWidth);
+                offset += end - start;
                 font.setColor(color.r, color.g, color.b, parentAlpha);
-                font.draw(batch, line, getX(), getY() + getHeight() - row * lineHeight,
-                        getWidth(), Align.left, false);
+                font.draw(batch, frame, getX(), getY() + getHeight() - row * lineHeight,
+                        start, end, getWidth(), Align.center, false);
             }
 
             font.setColor(originalFontColor);

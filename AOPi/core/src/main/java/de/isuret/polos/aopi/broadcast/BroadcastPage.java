@@ -25,6 +25,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /** Compact desktop broadcast controls. Timing continues in the shell while this page is detached. */
 public class BroadcastPage extends Table {
@@ -276,11 +277,15 @@ public class BroadcastPage extends Table {
     }
 
     private void startSuperFastRepeater() {
-        String rate = signature.getText().strip().replaceAll("\\s+", " ");
-        if (rate.isEmpty()) {
-            status.setText("Enter a rate before starting the repeater.");
+        List<BroadcastService.Request> queued = service.queued();
+        if (queued.isEmpty()) {
+            status.setText("Queue at least one rate before starting the repeater.");
             return;
         }
+        String rate = queued.stream()
+                .map(BroadcastService.Request::signature)
+                .collect(Collectors.joining(" "))
+                .replaceAll("\\s+", " ");
         SuperFastRepeaterDialog dialog = new SuperFastRepeaterDialog(skin, rate, () ->
                 status.setText("Super fast repeater stopped."));
         dialog.setFillParent(true);
