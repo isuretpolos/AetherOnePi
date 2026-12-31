@@ -32,10 +32,6 @@ public final class AnalysisUiSmokeTest {
         Path directory = Files.createTempDirectory(Path.of("lwjgl3/build"), "analysis-ui-");
         System.setProperty("aopi.dataDirectory", directory.toAbsolutePath().toString());
         Files.createDirectories(directory.resolve("rates"));
-        Files.writeString(directory.resolve("rates/A-default.txt"), "Default rate");
-        Files.writeString(directory.resolve("rates/fixture.tsv"),
-                "NAME\tURL\tCLASSIFICATION\tSUBFAMILY\nAlpha\t\tPlants\tFamily\n"
-                        + String.join("\n", java.util.stream.IntStream.range(1, 100).mapToObj(index -> "Rate " + index).toList()));
         Random fixture = new Random(456);
         HotbitsPackageStore packages = new HotbitsPackageStore(directory.resolve("hotbits"));
         for (int index = 0; index < 2; index++) {
@@ -60,7 +56,18 @@ public final class AnalysisUiSmokeTest {
         Files.writeString(importEmpty, "# No usable entries");
         de.isuret.polos.aopi.analysis.RateFilePicker picker = (selected, error) ->
                 selected.accept(java.util.List.of(importOne, importEmpty, importTwo));
-        new Lwjgl3Application(new AopiApplication(settings, repository, controller, false, null, picker) {
+        HotbitsBackend backend = new HotbitsBackend() {
+            @Override
+            public java.util.List<Device> discover(Kind kind) {
+                return java.util.List.of();
+            }
+
+            @Override
+            public Source create(Device device) {
+                throw new UnsupportedOperationException("This test uses cached packages only.");
+            }
+        };
+        new Lwjgl3Application(new AopiApplication(settings, repository, controller, false, backend, picker) {
             private int frames;
             private int phase;
             private String caseId;
@@ -87,9 +94,18 @@ public final class AnalysisUiSmokeTest {
                         click(stage, "analysis-tab");
                         phase++;
                     } else if (phase == 3 && enabled(stage, "analysis-run")) {
+                        require(enabled(stage, "analysis-import-github"), "Missing first-run GitHub import.");
+                        require(!stage.getRoot().findActor("analysis-hotbits-video").getParent().isVisible(),
+                                "Hotbits guidance appeared with cached packages.");
                         click(stage, "analysis-import");
                         phase = 32;
                     } else if (phase == 32 && enabled(stage, "analysis-run")) {
+                        require(stage.getRoot().findActor("analysis-import-github") == null,
+                                "GitHub import remained visible after local import.");
+                        Files.writeString(directory.resolve("rates/fixture.tsv"),
+                                "NAME\tURL\tCLASSIFICATION\tSUBFAMILY\nAlpha\t\tPlants\tFamily\n"
+                                        + String.join("\n", java.util.stream.IntStream.range(1, 100)
+                                        .mapToObj(index -> "Rate " + index).toList()));
                         require(text(stage, "analysis-status").contains("Imported 2")
                                         && text(stage, "analysis-status").contains("Skipped 1"),
                                 "Multi-file import did not report successful and rejected lists.");
@@ -97,6 +113,10 @@ public final class AnalysisUiSmokeTest {
                                         && Files.exists(directory.resolve("rates/Import-two.tsv")),
                                 "Imported lists are not in the local rates folder.");
                         require(settings.getLastRateList().equals("Import-two.tsv"), "Imported list was not selected.");
+                        String guidance = text(stage, "analysis-guidance");
+                        require(guidance.contains("Import-one.txt") && guidance.contains("Import-two.tsv")
+                                        && guidance.contains("SELECT DATA"),
+                                "Import guidance must list the imported files and the next step.");
                         click(stage, "analysis-select");
                         phase = 30;
                     } else if (phase == 30 && stage.getRoot().findActor("analysis-list-search") != null) {
@@ -108,11 +128,20 @@ public final class AnalysisUiSmokeTest {
                         phase = 31;
                     } else if (phase == 31 && enabled(stage, "analysis-run")
                             && stage.getRoot().findActor("analysis-list-dialog") == null) {
+                        require(stage.getRoot().findActor("analysis-selection-prompt").isVisible()
+                                        && text(stage, "analysis-selection-prompt").equals("Rate list fixture.tsv is selected. "
+                                        + "Click on ANALYZE or press the CTRL key on your keyboard."),
+                                "Missing analysis instructions after selection.");
                         stage.setKeyboardFocus(field(stage, "analysis-filter"));
                         Gdx.input.getInputProcessor().keyDown(com.badlogic.gdx.Input.Keys.CONTROL_LEFT);
                         Gdx.input.getInputProcessor().keyUp(com.badlogic.gdx.Input.Keys.CONTROL_LEFT);
                         phase = 4;
                     } else if (phase == 4 && enabled(stage, "analysis-gv-next")) {
+                        require(!stage.getRoot().findActor("analysis-selection-prompt").isVisible(),
+                                "Selection prompt remained visible after analysis.");
+                        String guidance = text(stage, "analysis-guidance");
+                        require(guidance.contains("ENTER or RETURN") && guidance.contains("GV TOP 20"),
+                                "Analysis must explain both GV check options.");
                         snapshot = store.load();
                         require(snapshot.rows().size() == 20, "Result must contain only the top 20 rates.");
                         click(stage, "analysis-queue-0");
@@ -147,10 +176,14 @@ public final class AnalysisUiSmokeTest {
                         field(stage, "analysis-filter").setText("");
                         Gdx.input.getInputProcessor().keyDown(com.badlogic.gdx.Input.Keys.ENTER);
                         Gdx.input.getInputProcessor().keyUp(com.badlogic.gdx.Input.Keys.ENTER);
+                        require(stage.getRoot().findActor("analysis-guidance") == null,
+                                "GV guidance must disappear as soon as the check starts.");
                         phase = 5;
                     } else if (phase == 5 && enabled(stage, "analysis-gv-all")) {
                         require(store.load().generalVitality() != null, "Target GV not persisted.");
                         requireNextRate(stage, "analysis-result-0");
+                        require(stage.getRoot().findActor("analysis-broadcast-hint") == null,
+                                "Broadcast guidance appeared before all rates were checked.");
                         click(stage, "analysis-gv-next");
                         phase = 50;
                     } else if (phase == 50 && enabled(stage, "analysis-gv-all")) {
@@ -165,6 +198,11 @@ public final class AnalysisUiSmokeTest {
                         click(stage, "analysis-gv-all");
                         phase = 6;
                     } else if (phase == 6 && enabled(stage, "analysis-save-case")) {
+                        Label hint = stage.getRoot().findActor("analysis-broadcast-hint");
+                        var summary = stage.getRoot().findActor("analysis-summary");
+                        require(hint != null && hint.getText().toString().contains("USE ANALYSIS")
+                                        && hint.getWidth() > 0 && hint.getRight() <= summary.getX(),
+                                "Broadcast guidance must appear to the left of the summary after GV checks.");
                         snapshot = store.load();
                         require(snapshot.rows().subList(0, 20).stream().allMatch(row -> row.generalVitality() != null), "GV ALL failed.");
                         requireNextRate(stage, null);
@@ -177,7 +215,8 @@ public final class AnalysisUiSmokeTest {
                         phase++;
                     } else if (phase == 8) {
                         require(visibleRates(stage) == 20, "History did not reopen analysis.");
-                        require(stage.getRoot().findActor("analysis-summary") == null, "Unwanted statistics summary remains.");
+                        com.badlogic.gdx.scenes.scene2d.ui.Table summary = stage.getRoot().findActor("analysis-summary");
+                        require(summary.hasChildren(), "History did not restore the classification summary.");
                         require(text(stage, "analysis-target-gv").contains(snapshot.generalVitality().toString()), "Target GV missing from heading.");
                         Label target = stage.getRoot().findActor("analysis-target-gv");
                         Label selected = stage.getRoot().findActor("analysis-selected");
@@ -225,6 +264,9 @@ public final class AnalysisUiSmokeTest {
                         click(stage, "analysis-run");
                         phase++;
                     } else if (phase == 12 && enabled(stage, "analysis-run")) {
+                        require(stage.getRoot().findActor("analysis-hotbits-video").getParent().isVisible()
+                                        && enabled(stage, "analysis-hotbits-video"),
+                                "Missing hotbits guidance after exhaustion.");
                         require(text(stage, "analysis-status").contains("complete"), "Analysis did not finish with SecureRandom fallback.");
                         require(((de.isuret.polos.aopi.ui.StatusLight) stage.getRoot().findActor("secure-random-indicator")).getState()
                                 == de.isuret.polos.aopi.ui.StatusLight.State.WARNING, "Fallback warning LED is not orange.");
@@ -235,6 +277,8 @@ public final class AnalysisUiSmokeTest {
                         click(stage, "analysis-gv-next");
                         phase = 14;
                     } else if (phase == 14 && enabled(stage, "analysis-gv-next")) {
+                        require(!stage.getRoot().findActor("analysis-hotbits-video").getParent().isVisible(),
+                                "Hotbits guidance remained visible with buffered hotbits.");
                         require(((de.isuret.polos.aopi.ui.StatusLight) stage.getRoot().findActor("secure-random-indicator")).getState()
                                 == de.isuret.polos.aopi.ui.StatusLight.State.OFF, "Fallback warning did not clear when hotbits resumed.");
                         System.out.println("Analysis UI passed: scoring, filtering, GV, case save/reopen, cancellation, SecureRandom fallback, orange warning, recovery, font and footer.");

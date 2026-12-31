@@ -26,6 +26,7 @@ import com.badlogic.gdx.utils.Scaling;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import de.isuret.polos.aopi.dashboard.DashboardNews;
+import de.isuret.polos.aopi.dashboard.ReleaseChecker;
 import de.isuret.polos.aopi.dashboard.DashboardRepository;
 import de.isuret.polos.aopi.dashboard.DashboardState;
 import de.isuret.polos.aopi.settings.ApplicationSettings;
@@ -73,6 +74,9 @@ public class AopiScreen extends ScreenAdapter {
     private final TextButton refresh = button("REFRESH", this::refresh);
     private final DashboardRepository repository;
     private final DashboardNews news;
+    private final ReleaseChecker releases = new ReleaseChecker();
+    private final HorizontalGroup newsLinks = wrappingRow(12);
+    private TextButton releaseButton;
     private final ApplicationSettings settings;
     private final SettingsRepository settingsRepository;
     private final SettingsPage settingsPage;
@@ -137,7 +141,7 @@ public class AopiScreen extends ScreenAdapter {
                 new AnalysisStore(dataDirectory.file().toPath()), cachedHotbits, settings, rateFilePicker, snapshot -> {
             selectSession();
             sessionPage.attachAnalysis(snapshot);
-        }, this::hotbitsConsumed, sessionPage::currentCaseId, settingsPage::changedSettings);
+        }, this::hotbitsConsumed, sessionPage::currentCaseId, settingsPage::changedSettings, this::openWebsite);
         analysisScroll = scrollPane(analysisPage);
         broadcastPage = new BroadcastPage(skin, broadcasts, new BroadcastHistory(dataDirectory.file().toPath()),
                 settings, analysisPage::currentResult, report -> {
@@ -198,8 +202,9 @@ public class AopiScreen extends ScreenAdapter {
         newsColumn.top().left();
         newsColumn.add(sectionTitle("PROJECT NEWS")).growX().padBottom(12).row();
         newsColumn.add(newsText).growX().padBottom(20).row();
-        newsColumn.add(button("Support AOPi on Patreon", () -> openWebsite("https://patreon.com/c/aetherone")))
-                .left().minHeight(32).padBottom(24).row();
+        newsLinks.addActor(button("Support AOPi on Patreon", () -> openWebsite("https://patreon.com/c/aetherone")));
+        newsLinks.addActor(button("VIDEO TUTORIAL", () -> openWebsite("https://www.youtube.com/watch?v=IY3JD9TvtqM")));
+        newsColumn.add(newsLinks).growX().padBottom(24).row();
         newsColumn.add(sectionTitle("LAST CASES")).growX().padBottom(12).row();
         newsColumn.add(recentCases).growX().row();
 
@@ -556,6 +561,7 @@ public class AopiScreen extends ScreenAdapter {
     }
 
     private void refreshNews() {
+        releases.refresh(this::showRelease);
         refresh.setDisabled(true);
         message.setText("Updating project news...");
         news.refresh((text, status) -> {
@@ -565,6 +571,17 @@ public class AopiScreen extends ScreenAdapter {
             message.setText(status + "  |  F11: fullscreen");
             refresh.setDisabled(false);
         });
+    }
+
+    private void showRelease(ReleaseChecker.Release release) {
+        if (releaseButton != null) {
+            releaseButton.remove();
+            releaseButton = null;
+        }
+        if (release != null) {
+            releaseButton = button("NEW VERSION v" + release.version() + " AVAILABLE", () -> openWebsite(release.url()));
+            newsLinks.addActor(releaseButton);
+        }
     }
 
     private void showCase(String name) {
@@ -687,6 +704,7 @@ public class AopiScreen extends ScreenAdapter {
         if (hotbitsPage != null) {
             hotbitsPage.update();
             HotbitsAcquisition.Snapshot snapshot = hotbits.snapshot();
+            analysisPage.setHotbitsAvailable(snapshot.cachedPackages() > 0 || cachedHotbits.hasBufferedHotbits());
             HotbitsBackend.Kind acquiringKind = hotbits.acquiringKind();
             for (Map.Entry<HotbitsBackend.Kind, StatusLight> entry : acquisitionLights.entrySet()) {
                 StatusLight.State lightState = StatusLight.State.OFF;
@@ -740,6 +758,7 @@ public class AopiScreen extends ScreenAdapter {
         }
         settingsPage.save(settingsRepository);
         news.dispose();
+        releases.dispose();
         stage.dispose();
         fonts.dispose();
         skin.dispose();

@@ -5,6 +5,7 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.HorizontalGroup;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
@@ -13,6 +14,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
+import com.badlogic.gdx.scenes.scene2d.ui.Value;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
@@ -53,7 +55,16 @@ public class AnalysisPage extends Table {
     private final Label selectedLabel;
     private final Label targetVitality;
     private final TextField filter;
+    private final Table guidance = new Table();
+    private final Label selectionPrompt;
+    private final Cell<Label> selectionCell;
+    private String selectionMessage = "";
+    private boolean showAnalyzeHint;
+    private final Table firstImport = new Table();
+    private final Table hotbitsHelp = new Table();
+    private final Cell<Table> hotbitsHelpCell;
     private final AnalysisResultsTable results;
+    private final Table resultFooter = new Table();
     private final Table summary = new Table();
     private final Table commands = new Table();
     private final Table information = new Table();
@@ -91,7 +102,7 @@ public class AnalysisPage extends Table {
     public AnalysisPage(Skin skin, Stage stage, RateRepository rates, AnalysisStore store,
                         CachedHotbits hotbits, ApplicationSettings settings, RateFilePicker filePicker,
                         Consumer<AnalysisResult> saveToCase, Runnable consumed, Supplier<String> caseId,
-                        Runnable selectionChanged) {
+                        Runnable selectionChanged, Consumer<String> openWebsite) {
         this.skin = skin;
         results = new AnalysisResultsTable(skin);
         this.stage = stage;
@@ -169,6 +180,20 @@ public class AnalysisPage extends Table {
         information.add(filter).growX().minWidth(80).minHeight(42);
         information.add(selectedLabel).width(com.badlogic.gdx.scenes.scene2d.ui.Value.percentWidth(0.28f, information))
                 .minWidth(0).padLeft(8);
+        add(firstImport).row();
+        hotbitsHelp.add(paragraph("You need so called 'hotbits' for a real radionics analysis. "
+                + "Go to HOTBITS tab and collect them.")).growX().padBottom(8).row();
+        hotbitsHelp.add(button("HOW TO COLLECT HOTBITS VIDEO", "analysis-hotbits-video",
+                () -> openWebsite.accept("https://youtu.be/IY3JD9TvtqM?si=Yw_R7TpU18nmw-Gk&t=641"))).left();
+        // Keep hidden labels attached so font changes also refresh their glyph caches.
+        hotbitsHelpCell = add(hotbitsHelp).growX();
+        setHotbitsAvailable(true);
+        row();
+        add(guidance).row();
+        selectionPrompt = paragraph("");
+        selectionPrompt.setName("analysis-selection-prompt");
+        selectionCell = add(selectionPrompt).growX();
+        row();
         results.top().left();
         ScrollPane resultColumns = new ScrollPane(results, skin);
         resultColumns.setName("analysis-result-columns");
@@ -178,13 +203,18 @@ public class AnalysisPage extends Table {
         add(resultColumns).minHeight(com.badlogic.gdx.scenes.scene2d.ui.Value.prefHeight).row();
         summary.setName("analysis-summary");
         summary.top().right();
-        add(summary).row();
+        add(resultFooter).row();
         String starter = Gdx.files.internal("analysis/ANALYSIS_TIME.txt").readString("UTF-8");
+        record InitialLists(String selected, boolean imported) {
+        }
         runJob(() -> {
             rates.ensureStarter(starter);
-            return rates.findSelection(settings.getLastRateList());
-        }, id -> {
-            selectList(id);
+            return new InitialLists(rates.findSelection(settings.getLastRateList()), rates.hasImportedLists(starter));
+        }, lists -> {
+            if (!lists.imported()) {
+                showFirstImport();
+            }
+            selectList(lists.selected());
             runJob(store::load, restored -> {
                 if (restored != null) {
                     showResult(restored, null);
@@ -194,6 +224,15 @@ public class AnalysisPage extends Table {
                 }
             });
         });
+    }
+
+    private void showFirstImport() {
+        firstImport.add(paragraph("You have currently no rate lists imported. Click on IMPORT LISTS to import some "
+                + "rate lists or click on the button IMPORT LISTS FROM GITHUB.")).growX().padBottom(8).row();
+        firstImport.add(button("IMPORT LISTS FROM GITHUB", "analysis-import-github", () -> {
+            importLists(rates::importFromGitHub);
+            progress = "Downloading rate lists from GitHub...";
+        })).left().row();
     }
 
     private void analyze() {
@@ -207,6 +246,9 @@ public class AnalysisPage extends Table {
             return completed;
         }, completed -> {
             showResult(completed, context);
+            showGuidance("Now check the General Vitality (GV) of the target and each rate by repeatingly pressing "
+                    + "the ENTER or RETURN key on your keyboard or you can just click on the GV TOP 20 "
+                    + "for an automatic check of target and all rates.");
             status.setText("Analysis complete.");
         });
     }
@@ -216,13 +258,31 @@ public class AnalysisPage extends Table {
             store.clear();
             return Boolean.TRUE;
         }, ignored -> {
-            result = null;
-            rebuildResults();
+            resetResults("");
             status.setText("Analysis cleared.");
         });
     }
 
+    private void resetResults(String message) {
+        showAnalyzeHint = false;
+        result = null;
+        resultCaseId = null;
+        showGuidance(message);
+        filter.setText("");
+        rebuildResults();
+    }
+
+    private void showGuidance(String message) {
+        guidance.clearChildren();
+        if (!message.isEmpty()) {
+            Label instructions = paragraph(message);
+            instructions.setName("analysis-guidance");
+            guidance.add(instructions).growX();
+        }
+    }
+
     private void checkVitality(boolean all) {
+        guidance.clearChildren();
         AnalysisResult snapshot = result;
         runJob(() -> {
             AnalysisResult checked = engine.checkVitality(snapshot, all);
@@ -248,12 +308,19 @@ public class AnalysisPage extends Table {
                 snapshot.trials(), snapshot.generalVitality(),
                 snapshot.rows().subList(0, Math.min(AnalysisEngine.RESULT_LIMIT, snapshot.rows().size())));
         resultCaseId = context;
+        guidance.clearChildren();
         rebuildResults();
         update();
     }
 
     private void chooseRates() {
-        runJob(rates::list, lists -> {
+        runJob(() -> {
+            var lists = rates.list();
+            store.clear();
+            return lists;
+        }, lists -> {
+            resetResults("");
+            showAnalyzeHint = true;
             status.setText("Choose a rate list.");
             Dialog dialog = new Dialog("Select rate list", skin) {
                 private float previousWidth = -1;
@@ -293,6 +360,7 @@ public class AnalysisPage extends Table {
                         @Override
                         public void changed(ChangeEvent event, Actor actor) {
                             selectList(list.id());
+                            updateSelectionPrompt();
                             status.setText("List selected.");
                             dialog.hide();
                         }
@@ -337,22 +405,42 @@ public class AnalysisPage extends Table {
                 status.setText("Import cancelled.");
                 return;
             }
-            runJob(() -> rates.importFiles(paths), imported -> {
-                if (!imported.imported().isEmpty()) {
-                    selectList(imported.imported().getLast().id());
-                }
-                String summary = "Imported " + imported.imported().size() + " rate list(s) into the local rates folder.";
-                if (!imported.errors().isEmpty()) {
-                    summary += " Skipped " + imported.errors().size() + ": " + imported.errors().getFirst();
-                }
-                status.setText(summary);
-            });
+            importLists(() -> rates.importFiles(paths));
         }, message -> status.setText(message));
+    }
+
+    private void importLists(Callable<RateRepository.ImportResult> source) {
+        runJob(() -> {
+            var imported = source.call();
+            if (!imported.imported().isEmpty()) {
+                // The files are already installed. Finish updating the UI even if STOP was just pressed.
+                synchronized (completionLock) {
+                    committed = true;
+                }
+                store.clear();
+            }
+            return imported;
+        }, imported -> {
+            if (!imported.imported().isEmpty()) {
+                firstImport.clearChildren();
+                selectList(imported.imported().getLast().id());
+                var names = imported.imported().stream().map(RateRepository.ListInfo::name).toList();
+                resetResults("You have imported the following rate lists:\n"
+                        + String.join("\n", names)
+                        + "\n\nNow you can select one with the button SELECT DATA");
+            }
+            String summary = "Imported " + imported.imported().size() + " rate list(s) into the local rates folder.";
+            if (!imported.errors().isEmpty()) {
+                summary += " Skipped " + imported.errors().size() + ": " + imported.errors().getFirst();
+            }
+            status.setText(summary);
+        });
     }
 
     private void rebuildResults() {
         queueButtons.clear();
         results.clearChildren();
+        resultFooter.clearChildren();
         summary.clearChildren();
         results.setNextRate(null);
         targetVitality.setText("Target GV: " + (result == null || result.generalVitality() == null
@@ -380,6 +468,15 @@ public class AnalysisPage extends Table {
         AnalysisSummary counts = new AnalysisSummary();
         int shown = 0;
         int nextRate = AnalysisEngine.nextVitalityRate(result);
+        if (result.generalVitality() != null && nextRate == -1 && !result.rows().isEmpty()) {
+            Label broadcastHint = paragraph("Now you can broadcast single rates by clicking QUEUE or go to the "
+                    + "BROADCAST tab and click USE ANALYSIS button to broadcast the entire list in your current analysis.");
+            broadcastHint.setName("analysis-broadcast-hint");
+            resultFooter.add(broadcastHint).growX().top().padRight(16);
+            resultFooter.add(summary).top();
+        } else {
+            resultFooter.add(summary).expandX().right();
+        }
         for (int index : sortColumn.indices(result, sortDescending)) {
             AnalysisResult.Row row = result.rows().get(index);
             if (!(row.name() + " " + row.classification() + " " + row.subfamily()).toLowerCase(Locale.ROOT).contains(query)) {
@@ -458,6 +555,7 @@ public class AnalysisPage extends Table {
 
     private void selectList(String id) {
         selected = id;
+        selectionMessage = "Rate list " + id + " is selected. Click on ANALYZE or press the CTRL key on your keyboard.";
         selectedLabel.setText(id == null ? "Import a .txt or .tsv rate list." : id);
         String previous = settings.getLastRateList();
         settings.setLastRateList(id);
@@ -570,7 +668,31 @@ public class AnalysisPage extends Table {
         }
     }
 
+    public void setHotbitsAvailable(boolean available) {
+        if (hotbitsHelp.isVisible() == available) {
+            hotbitsHelp.setVisible(!available);
+            hotbitsHelpCell.height(available ? Value.zero : Value.prefHeight);
+            invalidateHierarchy();
+        }
+    }
+
+    private void updateSelectionPrompt() {
+        boolean visible = !busy && result == null && selected != null
+                && (!hotbitsHelp.isVisible() || showAnalyzeHint);
+        if (visible) {
+            selectionPrompt.setText(hotbitsHelp.isVisible()
+                    ? "Click now on ANALYZE button or hit the CTRL key for an analysis."
+                    : selectionMessage);
+        }
+        if (selectionPrompt.isVisible() != visible) {
+            selectionPrompt.setVisible(visible);
+            selectionCell.height(visible ? Value.prefHeight : Value.zero);
+            invalidateHierarchy();
+        }
+    }
+
     public void update() {
+        updateSelectionPrompt();
         queueButtons.forEach(button -> button.setDisabled(busy || queueAction == null));
         controls.forEach(control -> control.setDisabled(busy));
         stop.setDisabled(!busy);

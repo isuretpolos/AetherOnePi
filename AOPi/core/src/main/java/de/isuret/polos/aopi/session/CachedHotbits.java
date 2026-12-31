@@ -18,6 +18,7 @@ public class CachedHotbits {
     private final Path directory;
     private int[] values = new int[0];
     private int position;
+    private volatile boolean hasBufferedHotbits;
     private long integersUsed;
     private final SecureRandom secureRandom = new SecureRandom();
     private volatile boolean usingSecureRandom;
@@ -70,9 +71,16 @@ public class CachedHotbits {
             }
         }
         int seed = values[position++];
+        if (position == values.length) {
+            hasBufferedHotbits = false;
+        }
         integersUsed++;
         usingSecureRandom = false;
         return new Random(seed).nextInt(bound);
+    }
+
+    public boolean hasBufferedHotbits() {
+        return hasBufferedHotbits;
     }
 
     public boolean isUsingSecureRandom() {
@@ -116,6 +124,7 @@ public class CachedHotbits {
         Files.move(file, archive.resolve(file.getFileName()));
         values = checked.stream().mapToInt(Integer::intValue).toArray();
         position = 0;
+        hasBufferedHotbits = true;
         onCacheChanged.run();
     }
 }

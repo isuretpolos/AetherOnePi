@@ -15,6 +15,8 @@ import java.util.UUID;
 /** Plain text or tab-separated lists, stored only under this application's rates folder. */
 public class RateRepository {
 
+    private static final String STARTER = "ANALYSIS_TIME.txt";
+
     public record Rate(String name, String url, String classification, String subfamily) {
     }
 
@@ -37,11 +39,24 @@ public class RateRepository {
     public void ensureStarter(String content) throws IOException {
         if (list().isEmpty()) {
             Files.createDirectories(directory);
-            Path path = directory.resolve("ANALYSIS_TIME.txt");
+            Path path = directory.resolve(STARTER);
             if (!Files.exists(path)) {
                 Files.writeString(path, content, StandardCharsets.UTF_8);
             }
         }
+    }
+
+    public boolean hasImportedLists(String starter) throws IOException {
+        for (ListInfo info : list()) {
+            if (!info.id().equals(STARTER) || !Files.readString(directory.resolve(STARTER)).equals(starter)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public ImportResult importFromGitHub() throws IOException {
+        return GitHubRateImporter.download(directory);
     }
 
     public List<ListInfo> list() throws IOException {

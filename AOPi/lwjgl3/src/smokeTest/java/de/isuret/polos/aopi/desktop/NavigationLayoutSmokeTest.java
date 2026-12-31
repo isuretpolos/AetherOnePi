@@ -90,6 +90,15 @@ public final class NavigationLayoutSmokeTest {
                     analysis.fire(new ChangeListener.ChangeEvent());
                 } else if (step == 12) {
                     requireVisibleFooter(stage);
+                    TextButton github = stage.getRoot().findActor("analysis-import-github");
+                    TextButton video = stage.getRoot().findActor("analysis-hotbits-video");
+                    Actor help = video.getParent();
+                    if (!help.isVisible() || help.getTop() > github.getParent().getY()) {
+                        throw new AssertionError("Hotbits help must appear below the rate import instructions.");
+                    }
+                    if (video.getLabel().getStyle().font != dashboard.getLabel().getStyle().font) {
+                        throw new AssertionError("Hotbits video button has a stale font.");
+                    }
                     TextButton image = stage.getRoot().findActor("image-tab");
                     image.fire(new ChangeListener.ChangeEvent());
                 } else if (step == 14) {
