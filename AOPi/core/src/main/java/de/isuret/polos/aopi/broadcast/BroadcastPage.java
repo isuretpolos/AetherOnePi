@@ -357,6 +357,7 @@ public class BroadcastPage extends Table {
 
     public void update(Consumer<String> notification) {
         service.setSingleRate(settings.isEnabled(Setting.BROADCAST_SINGLE_RATES));
+        service.setPowerSwitch(settings.isEnabled(Setting.POWER_SWITCH));
         service.update(settings.isEnabled(Setting.BROADCAST_DELTA_TIME) ? checkVitality : null);
         boolean monitor = settings.isEnabled(Setting.DYNAMIC_ADJUSTMENTS) && service.isRunning();
         Integer reading = service.updateTargetGv(monitor, checkVitality);

@@ -12,7 +12,7 @@ public enum Setting {
     DYNAMIC_ADJUSTMENTS("Broadcasting", "dynamic.adjustments", "Dynamic adjustments", false,
             "Check and display the target GV every 10 seconds during broadcasting."),
     POWER_SWITCH("Broadcasting", "power.switch", "Power switch", false,
-            "Enable the original power-switch broadcast mode."),
+            "Return each completed rate to the end of the queue. Use STOP ALL to end broadcasting."),
     SAFETY_SWITCH("Broadcasting", "safety.switch", "Safety switch", true,
             "Enable the original broadcast safety-switch mode."),
     NOTIFICATIONS("Broadcasting", "notification.after.broadcast", "Completion notification", false,

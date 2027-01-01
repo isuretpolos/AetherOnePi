@@ -128,11 +128,13 @@ are off by default. The original frequency, duration, volume, PCM and fade rules
 are in the copied `Binaural` class; playback uses the desktop's Java Sound device.
 
 **Safety switch** controls the original additional-word branch, not particle speed.
-**Use delta time** retains the original queued-duration subtraction rule. Completion
-notifications appear in the shared footer. The legacy global overlay setting and
-separate-window selection are outside `BroadcastElement`; standalone windows,
-Pi GPIO output, and GUI-level power-switch/dynamic-GV requeue rules remain separate
-work. The source class's dynamic-adjustment field/accessors are retained.
+**Power switch** returns each completed rate to the end of the queue. STOP CURRENT
+removes the current rate from rotation. STOP ALL ends broadcasting and clears the
+queue. Switching Power switch off lets active and queued rates finish once.
+
+With **Use delta time**, a rate with a target GV repeats in 20-second rounds until
+its GV exceeds the original target. Only then does Power switch requeue it for
+another cycle with its original duration, multiplier, and target GV.
 
 ## Randomness, resonance, and reports
 

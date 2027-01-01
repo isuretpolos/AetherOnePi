@@ -46,6 +46,7 @@ public class BroadcastService {
     private final ArrayDeque<Pending> queue = new ArrayDeque<>();
     private final List<Report> reports = new ArrayList<>();
     private boolean running;
+    private boolean powerSwitch;
     private final Map<String, Future<Integer>> checks = new HashMap<>();
     private static final long TARGET_INTERVAL = TimeUnit.SECONDS.toNanos(10);
     private Future<Integer> targetCheck;
@@ -54,10 +55,10 @@ public class BroadcastService {
     private Integer liveTargetGv;
 
     public record Unit(String id, Request request, long startedNanos, Instant started, int previousSeconds,
-                       Integer lastGv) {
+                       Integer lastGv, Request originalRequest) {
         Unit repeat(long now, int gv) {
             return new Unit(id, request.withTiming(20, request.intensity()),
-                    now, started, previousSeconds + request.seconds(), gv);
+                    now, started, previousSeconds + request.seconds(), gv, originalRequest);
         }
     }
 
@@ -68,10 +69,10 @@ public class BroadcastService {
 
         Unit start(long now) {
             if (paused == null) {
-                return new Unit(UUID.randomUUID().toString(), request, now, Instant.now(), 0, null);
+                return new Unit(UUID.randomUUID().toString(), request, now, Instant.now(), 0, null, request);
             }
             return new Unit(paused.id(), request, now - elapsedNanos, paused.started(),
-                    paused.previousSeconds(), paused.lastGv());
+                    paused.previousSeconds(), paused.lastGv(), paused.originalRequest());
         }
     }
 
@@ -81,6 +82,10 @@ public class BroadcastService {
     public record ResonanceEvent(Instant time, String signature) { }
     private final List<ResonanceEvent> resonanceEvents = new ArrayList<>();
     private final String protocolId = UUID.randomUUID().toString();
+
+    public void setPowerSwitch(boolean enabled) {
+        powerSwitch = enabled;
+    }
 
     public void setSingleRate(boolean single) {
         concurrency = single ? 1 : 8;
@@ -229,6 +234,9 @@ public class BroadcastService {
             }
             finish(unit, "Completed", request.seconds());
             units.remove();
+            if (powerSwitch) {
+                queue.addLast(new Pending(unit.originalRequest()));
+            }
         }
         if (running) {
             fillSlots(clock.getAsLong());

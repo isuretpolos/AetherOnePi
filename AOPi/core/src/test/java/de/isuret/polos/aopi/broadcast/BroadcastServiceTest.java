@@ -18,6 +18,58 @@ class BroadcastServiceTest {
     Path directory;
 
     @Test
+    void powerSwitchRotatesInOrderUntilManualStop() {
+        AtomicLong time = new AtomicLong();
+        BroadcastService service = new BroadcastService(time::get);
+        service.setPowerSwitch(true);
+        service.setSingleRate(true);
+        var first = new BroadcastService.Request("First", 1, 1);
+        var second = new BroadcastService.Request("Second", 1, 2);
+        service.enqueue(List.of(first, second));
+        service.start();
+        for (int cycle = 0; cycle < 3; cycle++) {
+            time.addAndGet(1_000_000_000L);
+            service.update();
+            assertEquals(second, service.current());
+            assertEquals(List.of(first), service.queued());
+            time.addAndGet(1_000_000_000L);
+            service.update();
+            assertEquals(first, service.current());
+            assertEquals(List.of(second), service.queued());
+        }
+        service.stopCurrent();
+        assertEquals(second, service.current());
+        assertTrue(service.queued().isEmpty());
+        service.stopAll();
+        service.update();
+        assertFalse(service.isRunning());
+        assertTrue(service.queued().isEmpty());
+    }
+
+    @Test
+    void powerSwitchRestartsOriginalDurationAfterDeltaRounds() {
+        AtomicLong time = new AtomicLong();
+        BroadcastService service = new BroadcastService(time::get);
+        service.setPowerSwitch(true);
+        var rate = new BroadcastService.Request("Rate", 5, 3, 800);
+        service.enqueue(List.of(rate));
+        service.start();
+        time.set(5_000_000_000L);
+        service.update(() -> CompletableFuture.completedFuture(700));
+        assertEquals(20, service.current().seconds());
+        assertTrue(service.queued().isEmpty());
+        time.set(25_000_000_000L);
+        service.update(() -> CompletableFuture.completedFuture(801));
+        assertEquals(rate, service.current());
+        assertEquals(0, service.elapsedSeconds());
+        assertEquals(25, service.reports().getFirst().seconds());
+        service.setPowerSwitch(false);
+        time.set(30_000_000_000L);
+        service.update(() -> CompletableFuture.completedFuture(900));
+        assertFalse(service.isRunning());
+    }
+
+    @Test
     void oneTargetReadingEveryTenSecondsAcrossParallelRates() {
         AtomicLong time = new AtomicLong();
         BroadcastService service = new BroadcastService(time::get);
