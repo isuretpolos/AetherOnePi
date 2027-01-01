@@ -149,7 +149,7 @@ public class AopiScreen extends ScreenAdapter {
                     sessionPage.attachBroadcast(report);
                 }, message::setText, cachedHotbits,
                 () -> hotbits == null ? 0 : hotbits.snapshot().cachedPackages(), broadcastImagePicker,
-                dataDirectory.file().toPath(), settingsPage::changedSettings);
+                dataDirectory.file().toPath(), settingsPage::changedSettings, windowMode);
         broadcastScroll = scrollPane(broadcastPage);
         imagePage = new de.isuret.polos.aopi.image.SigilPage(skin,
                 new de.isuret.polos.aopi.image.SigilRepository(dataDirectory.file().toPath()), sigilFilePicker, path -> {

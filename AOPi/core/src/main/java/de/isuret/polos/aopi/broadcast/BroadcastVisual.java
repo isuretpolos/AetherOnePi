@@ -29,9 +29,11 @@ public class BroadcastVisual extends Widget implements Disposable {
         private final FrameBuffer imageBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, 320, 180, false);
         private boolean hasImageLayers;
         private final BroadcastElement element;
+        private final int previousSeconds;
         private double renderedSeconds;
 
         private Surface(BroadcastService.Unit unit) {
+            previousSeconds = unit.previousSeconds();
             context.setNowMillis(unit.started().toEpochMilli());
             element = new BroadcastElement(context, "BROADCAST", unit.request().seconds(),
                     unit.request().signature(), unit.request().intensity());
@@ -67,7 +69,14 @@ public class BroadcastVisual extends Widget implements Disposable {
         for (var unit : service.active()) {
             ids.add(unit.id());
             context.setBroadcastId(unit.id());
-            Surface surface = surfaces.computeIfAbsent(unit.id(), ignored -> new Surface(unit));
+            Surface surface = surfaces.get(unit.id());
+            if (surface == null || surface.previousSeconds != unit.previousSeconds()) {
+                if (surface != null) {
+                    surface.dispose();
+                }
+                surface = new Surface(unit);
+                surfaces.put(unit.id(), surface);
+            }
             if (service.checkingVitality(unit)) {
                 continue;
             }
@@ -132,6 +141,9 @@ public class BroadcastVisual extends Widget implements Disposable {
 
     @Override
     public float getPrefHeight() {
+        if (!isVisible()) {
+            return 0;
+        }
         int rows = Math.max(1, (service.active().size() + columns() - 1) / columns());
         return rows * (Math.max(180, getWidth() / columns() * 180 / 320) + captionHeight());
     }
@@ -166,28 +178,35 @@ public class BroadcastVisual extends Widget implements Disposable {
             }
             font.draw(batch, caption, x + 3, top - 2, 0, caption.length(),
                     tileWidth - 8, com.badlogic.gdx.utils.Align.left, false, "...");
-            // This Batch overload takes the lower-left UV first. Framebuffers
-            // have their bottom row at v=0; reversing it turns all artwork upside down.
-            batch.draw(surface.buffer.getColorBufferTexture(), x, top - captionHeight() - imageHeight,
-                    tileWidth - 3, imageHeight, 0, 0, 1, 1);
-            if (surface.hasImageLayers) {
-                int source = batch.getBlendSrcFunc();
-                int destination = batch.getBlendDstFunc();
-                int sourceAlpha = batch.getBlendSrcFuncAlpha();
-                int destinationAlpha = batch.getBlendDstFuncAlpha();
-                // The transparent image framebuffer contains premultiplied RGB.
-                batch.setBlendFunctionSeparate(GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA,
-                        GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA);
-                batch.setColor(parentAlpha, parentAlpha, parentAlpha, parentAlpha);
-                batch.draw(surface.imageBuffer.getColorBufferTexture(), x, top - captionHeight() - imageHeight,
-                        tileWidth - 3, imageHeight, 0, 0, 1, 1);
-                batch.setBlendFunctionSeparate(source, destination, sourceAlpha, destinationAlpha);
-                batch.setColor(1, 1, 1, parentAlpha);
-            }
+            drawSurface(batch, surface, x, top - captionHeight() - imageHeight, tileWidth - 3, imageHeight, parentAlpha);
             index++;
         }
         font.setColor(oldFontColor);
         batch.setColor(oldBatchColor);
+    }
+
+    public void drawRate(Batch batch, String id) {
+        Surface surface = surfaces.get(id);
+        if (surface != null) {
+            drawSurface(batch, surface, 0, 0, 320, 180, 1);
+        }
+    }
+
+    private void drawSurface(Batch batch, Surface surface, float x, float y, float width, float height, float alpha) {
+        batch.draw(surface.buffer.getColorBufferTexture(), x, y, width, height, 0, 0, 1, 1);
+        if (surface.hasImageLayers) {
+            int source = batch.getBlendSrcFunc();
+            int destination = batch.getBlendDstFunc();
+            int sourceAlpha = batch.getBlendSrcFuncAlpha();
+            int destinationAlpha = batch.getBlendDstFuncAlpha();
+            // The transparent image framebuffer contains premultiplied RGB.
+            batch.setBlendFunctionSeparate(GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA,
+                    GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            batch.setColor(alpha, alpha, alpha, alpha);
+            batch.draw(surface.imageBuffer.getColorBufferTexture(), x, y, width, height, 0, 0, 1, 1);
+            batch.setBlendFunctionSeparate(source, destination, sourceAlpha, destinationAlpha);
+            batch.setColor(1, 1, 1, alpha);
+        }
     }
 
     public BroadcastContext context() {

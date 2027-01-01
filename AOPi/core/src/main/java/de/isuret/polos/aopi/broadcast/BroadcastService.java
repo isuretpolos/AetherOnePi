@@ -50,7 +50,7 @@ public class BroadcastService {
     public record Unit(String id, Request request, long startedNanos, Instant started, int previousSeconds,
                        Integer lastGv) {
         Unit repeat(long now, int gv) {
-            return new Unit(UUID.randomUUID().toString(), request.withTiming(20, request.intensity()),
+            return new Unit(id, request.withTiming(20, request.intensity()),
                     now, started, previousSeconds + request.seconds(), gv);
         }
     }
@@ -204,11 +204,20 @@ public class BroadcastService {
 
     public void stopCurrent() {
         if (!active.isEmpty()) {
-            Unit unit = active.removeFirst();
-            finish(unit, "Stopped", Math.min(unit.request().seconds(), elapsedSeconds(unit)));
+            stopRate(active.getFirst().id());
         }
-        if (running) {
-            fillSlots(clock.getAsLong());
+    }
+
+    public void stopRate(String id) {
+        var units = active.iterator();
+        while (units.hasNext()) {
+            Unit unit = units.next();
+            if (unit.id().equals(id)) {
+                units.remove();
+                finish(unit, "Stopped", Math.min(unit.request().seconds(), elapsedSeconds(unit)));
+                fillSlots(clock.getAsLong());
+                return;
+            }
         }
     }
 

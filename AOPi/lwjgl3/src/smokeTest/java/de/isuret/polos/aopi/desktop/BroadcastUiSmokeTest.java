@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.InputMultiplexer;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Window;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
@@ -39,6 +40,7 @@ public final class BroadcastUiSmokeTest {
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
         configuration.setTitle("AOPi broadcast UI check");
         configuration.setForegroundFPS(30);
+        DesktopIcons.configure(configuration);
         controller.configure(configuration);
         CaseRepository cases = new CaseRepository(directory);
         new Lwjgl3Application(new AopiApplication(settings, repository, controller, false) {
@@ -153,6 +155,30 @@ public final class BroadcastUiSmokeTest {
                         NavigationLayoutSmokeTest.requireVisibleFooter(stage);
                         require(field(stage, "broadcast-signature").getStyle().font.getCapHeight() > 16,
                                 "Broadcast input did not follow font size.");
+                        settings.setEnabled(Setting.BROADCAST_EMBEDDED, false);
+                        previewFrame = frames;
+                        phase = 13;
+                    } else if (phase == 13 && frames > previewFrame + 8) {
+                        var windows = desktopWindows();
+                        require(windows.size == 9, "Expected the main window and eight rate windows.");
+                        require(!stage.getRoot().findActor("broadcast-visual").isVisible(), "Embedded view still visible.");
+                        Lwjgl3Window rate = windows.get(3);
+                        require(rate.getListener() instanceof BroadcastWindow, "Missing rate window renderer.");
+                        require(rate.getWindowListener().closeRequested(), "Rate window refused to close.");
+                        rate.closeWindow();
+                        previewFrame = frames;
+                        phase = 14;
+                    } else if (phase == 14 && frames > previewFrame + 5) {
+                        require(desktopWindows().size == 8 && text(stage, "broadcast-current").contains("Active: 7"),
+                                "Closing one window must stop only its rate.");
+                        settings.setEnabled(Setting.BROADCAST_EMBEDDED, true);
+                        previewFrame = frames;
+                        phase = 15;
+                    } else if (phase == 15 && frames > previewFrame + 5) {
+                        require(desktopWindows().size == 1 && stage.getRoot().findActor("broadcast-visual").isVisible(),
+                                "Switching back to embedded mode left external windows open.");
+                        require(text(stage, "broadcast-current").contains("Active: 7"), "Switching views stopped rates.");
+                        System.out.println("Separate broadcast windows passed.");
                         Gdx.app.exit();
                     }
                 } catch (Exception exception) {
@@ -163,6 +189,13 @@ public final class BroadcastUiSmokeTest {
         require(reportCount(directory) == 11, "Closing the app did not save every stopped broadcast.");
         require(!Files.exists(directory.resolve("hotbits")), "Visual broadcast accessed hotbits.");
         System.out.println("Broadcast UI passed: validation, sequential queue, remove/clear, background timing, LED, reports, case save, stop, shutdown, font and footer.");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static com.badlogic.gdx.utils.Array<Lwjgl3Window> desktopWindows() throws ReflectiveOperationException {
+        var field = Lwjgl3Application.class.getDeclaredField("windows");
+        field.setAccessible(true);
+        return (com.badlogic.gdx.utils.Array<Lwjgl3Window>) field.get(Gdx.app);
     }
 
     private static long reportCount(Path directory) throws Exception {

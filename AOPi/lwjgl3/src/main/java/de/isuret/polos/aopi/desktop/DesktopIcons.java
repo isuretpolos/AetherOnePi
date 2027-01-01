@@ -1,6 +1,7 @@
 package de.isuret.polos.aopi.desktop;
 
-import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.Files;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowConfiguration;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -14,8 +15,8 @@ public final class DesktopIcons {
     private DesktopIcons() {
     }
 
-    public static void configure(Lwjgl3ApplicationConfiguration configuration) {
-        configuration.setWindowIcon(APPLICATION_ICON);
+    public static void configure(Lwjgl3WindowConfiguration configuration) {
+        configuration.setWindowIcon(Files.FileType.Internal, APPLICATION_ICON);
     }
 
     public static BufferedImage load() throws IOException {

@@ -7,6 +7,8 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Window;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
 import de.isuret.polos.aopi.settings.ApplicationSettings;
+import de.isuret.polos.aopi.broadcast.BroadcastService;
+import de.isuret.polos.aopi.broadcast.BroadcastVisual;
 import de.isuret.polos.aopi.settings.WindowPlacement;
 import de.isuret.polos.aopi.settings.WindowPlacement.DisplayArea;
 import de.isuret.polos.aopi.ui.WindowModeController;
@@ -22,6 +24,41 @@ public class DesktopWindowController extends Lwjgl3WindowAdapter implements Wind
 
     private final ApplicationSettings settings;
     private Lwjgl3Window window;
+    private final List<BroadcastWindow> broadcasts = new ArrayList<>();
+
+    @Override
+    public void updateBroadcastWindows(BroadcastService service, BroadcastVisual visual) {
+        var active = service.active();
+        broadcasts.removeIf(view -> {
+            if (active.stream().anyMatch(unit -> unit.id().equals(view.id()))) {
+                return false;
+            }
+            view.close();
+            return true;
+        });
+        for (var unit : active) {
+            BroadcastWindow view = broadcasts.stream().filter(item -> item.id().equals(unit.id())).findFirst().orElse(null);
+            if (view == null) {
+                int slot = 0;
+                for (BroadcastWindow existing : broadcasts) {
+                    if (existing.slot() != slot) {
+                        break;
+                    }
+                    slot++;
+                }
+                view = new BroadcastWindow(unit.id(), slot, visual);
+                broadcasts.add(slot, view);
+                view.open(workArea(Gdx.graphics.getMonitor()), () -> service.stopRate(unit.id()));
+            }
+            view.updateTitle(unit, service);
+        }
+    }
+
+    @Override
+    public void closeBroadcastWindows() {
+        broadcasts.forEach(BroadcastWindow::close);
+        broadcasts.clear();
+    }
 
     public DesktopWindowController(ApplicationSettings settings) {
         this.settings = settings;

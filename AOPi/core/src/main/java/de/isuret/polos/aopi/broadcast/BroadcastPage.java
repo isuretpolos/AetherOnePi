@@ -17,6 +17,7 @@ import de.isuret.polos.aopi.analysis.AnalysisEngine;
 import de.isuret.polos.aopi.analysis.AnalysisResult;
 import de.isuret.polos.aopi.settings.ApplicationSettings;
 import de.isuret.polos.aopi.settings.Setting;
+import de.isuret.polos.aopi.ui.WindowModeController;
 
 import java.util.ArrayList;
 import java.nio.file.Path;
@@ -61,6 +62,7 @@ public class BroadcastPage extends Table {
     private String latestId = "";
     private boolean disposed;
     private final BroadcastVisual visual;
+    private final WindowModeController windows;
     private final Label resonanceText;
     private final java.util.Set<String> persisted = new java.util.HashSet<>();
     private int persistedResonances;
@@ -73,7 +75,8 @@ public class BroadcastPage extends Table {
                          Supplier<AnalysisResult> analysis, Consumer<BroadcastService.Report> saveToCase,
                          Consumer<String> notification, de.isuret.polos.aopi.session.CachedHotbits hotbits,
                          java.util.function.IntSupplier cacheSize, BroadcastImagePicker imagePicker,
-                         Path dataDirectory, Runnable settingsChanged) {
+                         Path dataDirectory, Runnable settingsChanged, WindowModeController windows) {
+        this.windows = windows;
         this.skin = skin;
         this.service = service;
         this.history = history;
@@ -354,6 +357,17 @@ public class BroadcastPage extends Table {
         service.setSingleRate(settings.isEnabled(Setting.BROADCAST_SINGLE_RATES));
         service.update(settings.isEnabled(Setting.BROADCAST_DELTA_TIME) ? checkVitality : null);
         visual.update();
+        boolean embedded = settings.isEnabled(Setting.BROADCAST_EMBEDDED);
+        if (visual.isVisible() != embedded) {
+            visual.setVisible(embedded);
+            visual.invalidateHierarchy();
+            if (embedded) {
+                windows.closeBroadcastWindows();
+            }
+        }
+        if (!embedded) {
+            windows.updateBroadcastWindows(service, visual);
+        }
         var active = service.current();
         start.setDisabled(false);
         stop.setDisabled(!service.isRunning());
@@ -429,6 +443,7 @@ public class BroadcastPage extends Table {
     public void dispose() {
         service.stop();
         persistNewReports();
+        windows.closeBroadcastWindows();
         visual.dispose();
         disposed = true;
         io.shutdown();
