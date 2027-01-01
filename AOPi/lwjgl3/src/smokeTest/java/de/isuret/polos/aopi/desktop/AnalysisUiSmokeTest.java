@@ -182,6 +182,8 @@ public final class AnalysisUiSmokeTest {
                     } else if (phase == 5 && enabled(stage, "analysis-gv-all")) {
                         require(store.load().generalVitality() != null, "Target GV not persisted.");
                         requireNextRate(stage, "analysis-result-0");
+                        require(stage.getRoot().findActor("analysis-recheck-gv") == null,
+                                "Re-check appeared before the last rate.");
                         require(stage.getRoot().findActor("analysis-broadcast-hint") == null,
                                 "Broadcast guidance appeared before all rates were checked.");
                         click(stage, "analysis-gv-next");
@@ -206,8 +208,37 @@ public final class AnalysisUiSmokeTest {
                         snapshot = store.load();
                         require(snapshot.rows().subList(0, 20).stream().allMatch(row -> row.generalVitality() != null), "GV ALL failed.");
                         requireNextRate(stage, null);
+                        require(!enabled(stage, "analysis-gv-next") && !enabled(stage, "analysis-gv-all")
+                                        && enabled(stage, "analysis-recheck-gv"),
+                                "Completed GV checks must require an explicit re-check.");
+                        Gdx.input.getInputProcessor().keyDown(com.badlogic.gdx.Input.Keys.ENTER);
+                        Gdx.input.getInputProcessor().keyUp(com.badlogic.gdx.Input.Keys.ENTER);
+                        phase = 60;
+                    } else if (phase == 60 && enabled(stage, "analysis-save-case")) {
+                        require(snapshot.equals(store.load()), "Extra Return reset completed GV checks.");
+                        click(stage, "analysis-recheck-gv");
+                        require(stage.getRoot().findActor("analysis-recheck-gv") == null
+                                        && enabled(stage, "analysis-gv-next") && enabled(stage, "analysis-gv-all")
+                                        && snapshot.equals(store.load()), "Unlocking must leave GV values unchanged.");
+                        Gdx.input.getInputProcessor().keyDown(com.badlogic.gdx.Input.Keys.ENTER);
+                        Gdx.input.getInputProcessor().keyUp(com.badlogic.gdx.Input.Keys.ENTER);
+                        phase = 61;
+                    } else if (phase == 61 && enabled(stage, "analysis-save-case")) {
+                        var targetOnly = store.load();
+                        require(targetOnly.generalVitality() != null
+                                        && targetOnly.rows().stream().allMatch(row -> row.generalVitality() == null),
+                                "Return after unlocking must check only the target.");
+                        click(stage, "analysis-gv-all");
+                        phase = 62;
+                    } else if (phase == 62 && enabled(stage, "analysis-save-case")) {
+                        var checked = store.load();
+                        require(enabled(stage, "analysis-recheck-gv") && !enabled(stage, "analysis-gv-next")
+                                        && !snapshot.id().equals(checked.id()) && checked.generalVitality() != null
+                                        && checked.rows().stream().allMatch(row -> row.generalVitality() != null),
+                                "Completing another GV pass must lock the checks again.");
+                        snapshot = checked;
                         click(stage, "analysis-save-case");
-                        phase++;
+                        phase = 7;
                     } else if (phase == 7 && enabled(stage, "session-save")) {
                         var entries = cases.load(caseId).sessionList();
                         require(entries.size() == 1 && snapshot.equals(entries.getFirst().analysis()), "Snapshot was not saved.");

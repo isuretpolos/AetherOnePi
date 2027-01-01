@@ -72,6 +72,8 @@ public class AnalysisPage extends Table {
     private final TextButton analyze;
     private final TextButton gvNext;
     private final TextButton gvAll;
+    private TextButton recheckGv;
+    private boolean recheckAllowed;
     private final TextButton copy;
     private final TextButton save;
     private final TextButton importLists;
@@ -264,6 +266,7 @@ public class AnalysisPage extends Table {
     }
 
     private void resetResults(String message) {
+        recheckAllowed = false;
         showAnalyzeHint = false;
         result = null;
         resultCaseId = null;
@@ -281,9 +284,23 @@ public class AnalysisPage extends Table {
         }
     }
 
+    private void allowRecheck() {
+        recheckAllowed = true;
+        rebuildResults();
+        update();
+        status.setText("GV unlocked. Press RETURN or choose a GV button.");
+    }
+
     private void checkVitality(boolean all) {
+        if (busy || result == null || (all ? gvAll : gvNext).isDisabled()) {
+            return;
+        }
         guidance.clearChildren();
-        AnalysisResult snapshot = result;
+        // Keep the completed values on screen and on disk until the next check succeeds.
+        AnalysisResult snapshot = recheckAllowed
+                ? new AnalysisResult(result.id(), result.created(), result.database(), result.hitLimit(),
+                result.trials(), null, result.rows())
+                : result;
         runJob(() -> {
             AnalysisResult checked = engine.checkVitality(snapshot, all);
             persistCompleted(checked);
@@ -308,6 +325,7 @@ public class AnalysisPage extends Table {
                 snapshot.trials(), snapshot.generalVitality(),
                 snapshot.rows().subList(0, Math.min(AnalysisEngine.RESULT_LIMIT, snapshot.rows().size())));
         resultCaseId = context;
+        recheckAllowed = false;
         guidance.clearChildren();
         rebuildResults();
         update();
@@ -441,6 +459,10 @@ public class AnalysisPage extends Table {
         queueButtons.clear();
         results.clearChildren();
         resultFooter.clearChildren();
+        if (recheckGv != null) {
+            controls.remove(recheckGv);
+            recheckGv = null;
+        }
         summary.clearChildren();
         results.setNextRate(null);
         targetVitality.setText("Target GV: " + (result == null || result.generalVitality() == null
@@ -472,7 +494,16 @@ public class AnalysisPage extends Table {
             Label broadcastHint = paragraph("Now you can broadcast single rates by clicking QUEUE or go to the "
                     + "BROADCAST tab and click USE ANALYSIS button to broadcast the entire list in your current analysis.");
             broadcastHint.setName("analysis-broadcast-hint");
-            resultFooter.add(broadcastHint).growX().top().padRight(16);
+            Table instructions = new Table();
+            instructions.add(broadcastHint).colspan(2).growX().padBottom(12).row();
+            if (!recheckAllowed) {
+                recheckGv = button("RE-CHECK GV", "analysis-recheck-gv", this::allowRecheck);
+                recheckGv.setDisabled(busy);
+                instructions.add(recheckGv).left().padRight(12);
+                instructions.add(paragraph("If you want to check again the GV of the target and rates, click on this button."))
+                        .growX();
+            }
+            resultFooter.add(instructions).growX().top().padRight(16);
             resultFooter.add(summary).top();
         } else {
             resultFooter.add(summary).expandX().right();
@@ -698,8 +729,9 @@ public class AnalysisPage extends Table {
         stop.setDisabled(!busy);
         analyze.setDisabled(busy || selected == null);
         importLists.setDisabled(busy || filePicker == null);
-        gvNext.setDisabled(busy || result == null);
-        gvAll.setDisabled(busy || result == null);
+        boolean gvDisabled = busy || result == null || recheckGv != null;
+        gvNext.setDisabled(gvDisabled);
+        gvAll.setDisabled(gvDisabled);
         copy.setDisabled(busy || result == null);
         broadcast.setDisabled(busy || result == null || broadcastAction == null);
         save.setDisabled(busy || result == null);

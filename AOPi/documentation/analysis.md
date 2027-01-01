@@ -34,8 +34,9 @@ Questions. It does not load the original application's classes, cache, or data.
    without regard to case. Blue rate names open their HTTP(S) reference in the
    browser when clicked.
 5. GV (NEXT), or **Return**, first checks target GV, then one of the top 20 rates
-   per press. After those rates are checked, the next press starts a fresh target
-   pass. GV TOP 20 checks the target and all retained rates together. Only the top
+   per press. After the last rate, GV checks are locked. Click RE-CHECK GV below
+   the table to unlock them without changing any values. Return or GV (NEXT)
+   then starts with the target. GV TOP 20 checks everything together. Only the top
    20 results are retained. Filtering does not change the
    eligible ranks. Rows meeting or exceeding target GV have green values.
    A green rectangle outlines the rate that GV (NEXT) or Return will check next.

@@ -26,7 +26,7 @@ class AnalysisTest {
     }
 
     @Test
-    void sequentialVitalityStopsAtRateTwentyAndStartsANewTargetPass() throws IOException {
+    void sequentialVitalityStopsAtRateTwentyWithoutResetting() throws IOException {
         AnalysisEngine engine = engine();
         AnalysisResult result = engine.analyze("large", rates(25), false, null);
         for (int check = 0; check < 21; check++) {
@@ -34,9 +34,7 @@ class AnalysisTest {
         }
         assertTrue(result.rows().subList(0, 20).stream().allMatch(row -> row.generalVitality() != null));
         assertEquals(20, result.rows().size());
-        result = engine.checkVitality(result, false);
-        assertNotNull(result.generalVitality());
-        assertTrue(result.rows().stream().allMatch(row -> row.generalVitality() == null));
+        assertSame(result, engine.checkVitality(result, false));
     }
 
     private List<RateRepository.Rate> rates(int count) {
@@ -80,8 +78,11 @@ class AnalysisTest {
         assertNull(one.rows().getLast().generalVitality());
         AnalysisResult all = engine.checkVitality(one, true);
         assertTrue(all.rows().stream().allMatch(row -> row.generalVitality() != null));
-        AnalysisResult reset = engine.checkVitality(all, false);
-        assertTrue(reset.rows().stream().allMatch(row -> row.generalVitality() == null));
+        assertSame(all, engine.checkVitality(all, false));
+        AnalysisResult rechecked = engine.checkVitality(all, true);
+        assertNotEquals(all.id(), rechecked.id());
+        assertNotNull(rechecked.generalVitality());
+        assertTrue(rechecked.rows().stream().allMatch(row -> row.generalVitality() != null));
         assertNull(original.generalVitality());
     }
 

@@ -94,13 +94,15 @@ public class AnalysisEngine {
                 progress.accept("Checking GV: " + (index + 1) + " / " + checkedCount);
                 rows.set(index, rows.get(index).withVitality(vitality()));
             }
-        } else if (nextRate < 0) {
+        } else if (target == null) {
             target = vitality();
             for (int index = 0; index < checkedCount; index++) {
                 var row = rows.get(index);
                 rows.set(index, new AnalysisResult.Row(row.name(), row.url(), row.classification(), row.subfamily(),
                         row.energeticValue(), row.potency(), row.level(), null, row.recurring()));
             }
+        } else if (nextRate < 0) {
+            return result;
         } else {
             rows.set(nextRate, rows.get(nextRate).withVitality(vitality()));
         }
@@ -108,7 +110,7 @@ public class AnalysisEngine {
                 result.trials(), target, rows);
     }
 
-    /** -1 means the next check is the target GV, rather than a rate. Filters never alter this order. */
+    /** Returns -1 before the target check and after the last rate. Filters never alter this order. */
     public static int nextVitalityRate(AnalysisResult result) {
         if (result == null || result.generalVitality() == null) {
             return -1;
