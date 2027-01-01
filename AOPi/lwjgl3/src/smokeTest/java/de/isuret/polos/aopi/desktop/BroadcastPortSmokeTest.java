@@ -9,7 +9,6 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import de.isuret.polos.aopi.broadcast.*;
 import de.isuret.polos.aopi.settings.ApplicationSettings;
-import de.isuret.polos.aopi.settings.Setting;
 import de.isuret.polos.aopi.ui.DashboardSkin;
 
 import java.lang.reflect.Method;
@@ -84,7 +83,6 @@ public final class BroadcastPortSmokeTest {
                     var green = image("base.png", 0x00ff00ff);
                     var red = image("overlay.png", 0xff0000ff);
                     context.setImages(List.of(green, red), true);
-                    settings.setEnabled(Setting.BROADCAST_IMAGES, true);
                     drawLayerFrame(context, new Random() {
                         @Override
                         public int nextInt(int bound) { return bound - 1; }
@@ -154,7 +152,8 @@ public final class BroadcastPortSmokeTest {
                     context.blendMode(BroadcastContext.BLEND);
                     context.loadPixels();
                     require(context.pixels[100] == 0xffff00ff, "Image DIFFERENCE blend is incorrect.");
-                    settings.setEnabled(Setting.BROADCAST_IMAGES, false);
+                    context.setImages(List.of(), true);
+                    require(context.getImageLayers() == null, "Clearing images left broadcast layers active.");
                     for (String method : new String[]{"paintPoint", "paintSignatureCharacter", "paintSignatureText", "paintOneLayer", "paintOverlay"}) {
                         invoke(element, method, new Class[0]);
                     }
@@ -278,7 +277,6 @@ public final class BroadcastPortSmokeTest {
             elementField.setAccessible(true);
             ((BroadcastElement) elementField.get(surface)).setSeconds(null);
             context.setImages(List.of(image("green-layer.png", 0x00ff00ff)), true);
-            settings.setEnabled(Setting.BROADCAST_IMAGES, true);
             var imageBufferField = surface.getClass().getDeclaredField("imageBuffer");
             imageBufferField.setAccessible(true);
             FrameBuffer imageBuffer = (FrameBuffer) imageBufferField.get(surface);

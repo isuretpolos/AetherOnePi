@@ -101,7 +101,7 @@ public class BroadcastContext implements Disposable {
     public List<RateObject> getResonatedList() { return resonated; }
     public List<ResonanceObject> getResonanceList() { return resonances; }
     public ImageLayersAnalysis getImageLayers() {
-        return !separateImageLayerPass && settings.isEnabled(Setting.BROADCAST_IMAGES) ? imageLayers : null;
+        return separateImageLayerPass ? null : imageLayers;
     }
     public void setSeparateImageLayerPass(boolean separate) { separateImageLayerPass = separate; }
     public void playAudio(Runnable task) { audio.execute(task); }
@@ -110,7 +110,9 @@ public class BroadcastContext implements Disposable {
         destination.forEach(BroadcastImage::dispose);
         destination.clear();
         destination.addAll(images);
-        if (layers) { imageLayers = new ImageLayersAnalysis(destination); }
+        if (layers) {
+            imageLayers = destination.isEmpty() ? null : new ImageLayersAnalysis(destination);
+        }
     }
 
     public void noFill() { filled = false; }

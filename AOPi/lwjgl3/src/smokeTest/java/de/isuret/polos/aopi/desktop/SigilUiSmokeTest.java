@@ -133,7 +133,8 @@ public final class SigilUiSmokeTest {
                         require(SigilCollection.open(folder).getLayers().size() == 2, "Collection save format failed.");
                         click(stage, "sigil-broadcast");
                         require(((TextButton) stage.getRoot().findActor("broadcast-tab")).isChecked(), "Broadcast transfer failed.");
-                        require(settings.isEnabled(de.isuret.polos.aopi.settings.Setting.BROADCAST_IMAGES), "Broadcast layers not enabled.");
+                        var status = (com.badlogic.gdx.scenes.scene2d.ui.Label) stage.getRoot().findActor("broadcast-status");
+                        require(status.getText().toString().contains("2 layers loaded"), "Broadcast layers not loaded.");
                         click(stage, "image-tab");
                         click(stage, "sigil-open"); phase = 61;
                     } else if (phase == 61 && ready(stage) && stage.getRoot().findActor("sigil-open-dialog") != null) {

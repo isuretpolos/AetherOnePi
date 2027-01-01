@@ -67,7 +67,6 @@ public class BroadcastPage extends Table {
     private final java.util.Set<String> persisted = new java.util.HashSet<>();
     private int persistedResonances;
     private final Path collectionsDirectory;
-    private final Runnable settingsChanged;
     private final BroadcastImagePicker imagePicker;
     private String selectedLayers = "None";
 
@@ -75,7 +74,7 @@ public class BroadcastPage extends Table {
                          Supplier<AnalysisResult> analysis, Consumer<BroadcastService.Report> saveToCase,
                          Consumer<String> notification, de.isuret.polos.aopi.session.CachedHotbits hotbits,
                          java.util.function.IntSupplier cacheSize, BroadcastImagePicker imagePicker,
-                         Path dataDirectory, Runnable settingsChanged, WindowModeController windows) {
+                         Path dataDirectory, WindowModeController windows) {
         this.windows = windows;
         this.skin = skin;
         this.service = service;
@@ -85,7 +84,6 @@ public class BroadcastPage extends Table {
         AnalysisEngine engine = new AnalysisEngine(hotbits::nextInt, ignored -> { });
         checkVitality = () -> io.submit(engine::vitality);
         this.collectionsDirectory = dataDirectory.resolve("data_images");
-        this.settingsChanged = settingsChanged;
         this.imagePicker = imagePicker;
         top().left();
         defaults().growX().spaceBottom(8);
@@ -496,8 +494,6 @@ public class BroadcastPage extends Table {
             visual.context().setImages(loaded, layers);
             if (layers) {
                 selectedLayers = paths.getFirst().getFileName().toString();
-                settings.setEnabled(Setting.BROADCAST_IMAGES, true);
-                settingsChanged.run();
                 status.setText("Image layers: " + selectedLayers + " | " + loaded.size() + " layers loaded and enabled.");
             } else {
                 status.setText("Loaded " + loaded.size() + " broadcast images.");

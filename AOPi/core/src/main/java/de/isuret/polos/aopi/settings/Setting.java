@@ -9,8 +9,6 @@ public enum Setting {
             "Process individual rates sequentially instead of broadcasting several together."),
     BROADCAST_EMBEDDED("Broadcasting", "broadcast.embedded", "Embedded broadcast view", true,
             "Show broadcasting inside the application instead of a separate window."),
-    BROADCAST_IMAGES("Broadcasting", "broadcast.image.layers", "Broadcast image layers", false,
-            "Include the selected image layers when broadcasting."),
     DYNAMIC_ADJUSTMENTS("Broadcasting", "dynamic.adjustments", "Dynamic adjustments", false,
             "Recheck general vitality and adjust the broadcast queue."),
     POWER_SWITCH("Broadcasting", "power.switch", "Power switch", false,

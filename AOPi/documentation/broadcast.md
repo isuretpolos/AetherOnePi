@@ -100,7 +100,7 @@ IMAGE LAYERS opens an in-app collection chooser with search and scrolling. It
 lists collections saved by IMAGE in `aopi-libgdx-data/data_images/`; BROWSE selects
 a PNG-layer folder elsewhere. The chooser shows the currently selected collection.
 The file matching the folder name is the base, followed by its overlays. A successful
-selection automatically enables and saves **Broadcast image layers** in Settings.
+selection automatically includes the layers in broadcasts until you click CLEAR IMAGES.
 The status shows the collection name and loaded layer count. Selecting a collection
 does not start broadcasting. CLEAR IMAGES releases both selections, including GPU resources.
 

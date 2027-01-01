@@ -73,7 +73,6 @@ public final class BroadcastUiSmokeTest {
                         field(stage, "broadcast-layers-search").setText("BROADCAST_TEST");
                         require(stage.getRoot().findActor("broadcast-layers-IMAGE_OTHER") == null, "Collection search did not filter the list.");
                         click(stage, "broadcast-layers-IMAGE_BROADCAST_TEST");
-                        require(settings.isEnabled(Setting.BROADCAST_IMAGES), "Selecting image layers did not enable them.");
                         require(text(stage, "broadcast-status").contains("2 layers loaded and enabled"), "Image layers were not loaded.");
                         phase = 21;
                     } else if (phase == 21 && stage.getRoot().findActor("broadcast-layers-dialog") == null) {

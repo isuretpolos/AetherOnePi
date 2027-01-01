@@ -37,7 +37,6 @@ All 15 original boolean keys and constructor defaults were reimplemented:
 | Broadcasting | `broadcast.delta.time` | Off |
 | Broadcasting | `broadcast.single.rates.only` | Off |
 | Broadcasting | `broadcast.embedded` | On |
-| Broadcasting | `broadcast.image.layers` | Off |
 | Broadcasting | `dynamic.adjustments` | Off |
 | Broadcasting | `power.switch` | Off |
 | Broadcasting | `safety.switch` | On |
