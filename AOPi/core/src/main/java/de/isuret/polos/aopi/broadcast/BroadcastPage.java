@@ -195,6 +195,20 @@ public class BroadcastPage extends Table {
         update(notification);
     }
 
+    public void broadcastRate(String rate) {
+        signature.setText(rate);
+        copiedRates = List.of();
+        try {
+            Parameters parameters = parameters();
+            service.setSingleRate(settings.isEnabled(Setting.BROADCAST_SINGLE_RATES));
+            service.broadcastNow(new BroadcastService.Request(rate, parameters.seconds(), parameters.multiplier(),
+                    currentTargetGv()));
+            status.setText("Dial values sent to broadcast.");
+        } catch (IllegalArgumentException exception) {
+            status.setText("Cannot start broadcast: " + exception.getMessage());
+        }
+    }
+
     public void useRates(List<String> rates) {
         copiedRates = List.copyOf(rates);
         copiedTargetGv = currentTargetGv();

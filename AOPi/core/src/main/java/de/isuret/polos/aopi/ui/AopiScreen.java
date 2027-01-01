@@ -29,6 +29,7 @@ import de.isuret.polos.aopi.dashboard.DashboardNews;
 import de.isuret.polos.aopi.dashboard.ReleaseChecker;
 import de.isuret.polos.aopi.dashboard.DashboardRepository;
 import de.isuret.polos.aopi.dashboard.DashboardState;
+import de.isuret.polos.aopi.rates.RatesPage;
 import de.isuret.polos.aopi.settings.ApplicationSettings;
 import de.isuret.polos.aopi.settings.Setting;
 import de.isuret.polos.aopi.settings.SettingsPage;
@@ -91,6 +92,8 @@ public class AopiScreen extends ScreenAdapter {
     private final AnalysisPage analysisPage;
     private final ScrollPane analysisScroll;
     private TextButton analysisTab;
+    private TextButton ratesTab;
+    private final RatesPage ratesPage;
     private final BroadcastService broadcasts = new BroadcastService();
     private final BroadcastPage broadcastPage;
     private final ScrollPane broadcastScroll;
@@ -153,6 +156,10 @@ public class AopiScreen extends ScreenAdapter {
                 () -> hotbits == null ? 0 : hotbits.snapshot().cachedPackages(), broadcastImagePicker,
                 dataDirectory.file().toPath(), windowMode);
         broadcastScroll = scrollPane(broadcastPage);
+        ratesPage = new RatesPage(skin, signature -> {
+            broadcastPage.broadcastRate(signature);
+            selectBroadcast();
+        });
         imagePage = new de.isuret.polos.aopi.image.SigilPage(skin,
                 new de.isuret.polos.aopi.image.SigilRepository(dataDirectory.file().toPath()), sigilFilePicker, path -> {
                     broadcastPage.useImageLayers(path);
@@ -178,6 +185,7 @@ public class AopiScreen extends ScreenAdapter {
         }
         fonts.refresh(sessionPage, skin);
         fonts.refresh(analysisPage, skin);
+        fonts.refresh(ratesPage, skin);
         fonts.refresh(broadcastPage, skin);
         fonts.refresh(imagePage, skin);
         fonts.refresh(textPage, skin);
@@ -250,6 +258,8 @@ public class AopiScreen extends ScreenAdapter {
         sessionTab.setName("session-tab");
         analysisTab = navigationTab("ANALYSIS", this::selectAnalysis);
         analysisTab.setName("analysis-tab");
+        ratesTab = navigationTab("RATES", this::selectRates);
+        ratesTab.setName("rates-tab");
         broadcastTab = navigationTab("BROADCAST", this::selectBroadcast);
         broadcastTab.setName("broadcast-tab");
         imageTab = navigationTab("IMAGE", this::selectImage);
@@ -260,39 +270,8 @@ public class AopiScreen extends ScreenAdapter {
         hotbitsTab.setName("hotbits-tab");
         hotbitsTab.setDisabled(hotbits == null);
         dashboardTab.setChecked(true);
-        tabs.addActor(dashboardTab);
-        for (String name : new String[]{"SESSION", "SETTINGS", "ANALYZE", "IMAGE", "TEXT", "HOTBITS", "BROADCAST"}) {
-            TextButton tab = new TextButton(name, skin, "tab");
-            tab.pad(8, 10, 8, 10);
-            if (name.equals("SESSION")) {
-                tabs.addActor(sessionTab);
-                continue;
-            }
-            if (name.equals("ANALYZE")) {
-                tabs.addActor(analysisTab);
-                continue;
-            }
-            if (name.equals("SETTINGS")) {
-                tabs.addActor(settingsTab);
-                continue;
-            }
-            if (name.equals("HOTBITS")) {
-                tabs.addActor(hotbitsTab);
-                continue;
-            }
-            if (name.equals("BROADCAST")) {
-                tabs.addActor(broadcastTab);
-                continue;
-            }
-            if (name.equals("IMAGE")) {
-                tabs.addActor(imageTab);
-                continue;
-            }
-            if (name.equals("TEXT")) {
-                tabs.addActor(textTab);
-                continue;
-            }
-            tab.setDisabled(true);
+        for (TextButton tab : new TextButton[]{dashboardTab, sessionTab, settingsTab, analysisTab, ratesTab,
+                imageTab, textTab, hotbitsTab, broadcastTab}) {
             tabs.addActor(tab);
         }
         ScrollPane navigation = new ScrollPane(tabs, skin);
@@ -323,6 +302,7 @@ public class AopiScreen extends ScreenAdapter {
     }
 
     private void selectSettings(boolean selected) {
+        ratesTab.setChecked(false);
         imageTab.setChecked(false);
         textTab.setChecked(false);
         broadcastTab.setChecked(false);
@@ -342,6 +322,7 @@ public class AopiScreen extends ScreenAdapter {
     }
 
     private void selectHotbits() {
+        ratesTab.setChecked(false);
         imageTab.setChecked(false);
         textTab.setChecked(false);
         broadcastTab.setChecked(false);
@@ -357,6 +338,7 @@ public class AopiScreen extends ScreenAdapter {
     }
 
     private void selectSession() {
+        ratesTab.setChecked(false);
         imageTab.setChecked(false);
         textTab.setChecked(false);
         broadcastTab.setChecked(false);
@@ -372,6 +354,7 @@ public class AopiScreen extends ScreenAdapter {
     }
 
     private void selectAnalysis() {
+        ratesTab.setChecked(false);
         imageTab.setChecked(false);
         textTab.setChecked(false);
         broadcastTab.setChecked(false);
@@ -391,7 +374,21 @@ public class AopiScreen extends ScreenAdapter {
         analysisPage.showResult(snapshot);
     }
 
+    private void selectRates() {
+        for (TextButton tab : new TextButton[]{dashboardTab, settingsTab, sessionTab, analysisTab, imageTab,
+                textTab, hotbitsTab, broadcastTab}) {
+            tab.setChecked(false);
+        }
+        ratesTab.setChecked(true);
+        pageContainer.clearChildren();
+        pageContainer.add(ratesPage).grow().minSize(0);
+        stage.setKeyboardFocus(null);
+        stage.setScrollFocus(null);
+        root.invalidateHierarchy();
+    }
+
     private void selectBroadcast() {
+        ratesTab.setChecked(false);
         imageTab.setChecked(false);
         textTab.setChecked(false);
         pageContainer.clearChildren();
@@ -413,6 +410,7 @@ public class AopiScreen extends ScreenAdapter {
     }
 
     private void selectImage() {
+        ratesTab.setChecked(false);
         textTab.setChecked(false);
         pageContainer.clearChildren();
         pageContainer.add(imageScroll).grow().minHeight(0);
@@ -429,6 +427,7 @@ public class AopiScreen extends ScreenAdapter {
     }
 
     private void selectText() {
+        ratesTab.setChecked(false);
         pageContainer.clearChildren();
         pageContainer.add(textScroll).grow().minHeight(0);
         dashboardTab.setChecked(false);
@@ -713,6 +712,7 @@ public class AopiScreen extends ScreenAdapter {
             arrangeColumns(Gdx.graphics.getWidth());
             fonts.refresh(sessionPage, skin);
             fonts.refresh(analysisPage, skin);
+            fonts.refresh(ratesPage, skin);
             fonts.refresh(broadcastPage, skin);
             fonts.refresh(imagePage, skin);
             fonts.refresh(textPage, skin);
@@ -770,6 +770,7 @@ public class AopiScreen extends ScreenAdapter {
         imagePage.dispose();
         textPage.dispose();
         broadcastPage.dispose();
+        ratesPage.dispose();
         analysisPage.dispose();
         sessionPage.dispose();
         if (hotbits != null) {

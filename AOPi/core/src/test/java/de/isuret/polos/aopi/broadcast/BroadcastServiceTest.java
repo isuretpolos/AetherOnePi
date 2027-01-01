@@ -18,6 +18,24 @@ class BroadcastServiceTest {
     Path directory;
 
     @Test
+    void dialBroadcastDoesNotStartUnrelatedPendingRates() {
+        AtomicLong time = new AtomicLong();
+        BroadcastService service = new BroadcastService(time::get);
+        var waiting = new BroadcastService.Request("Waiting", 30, 1);
+        var dial = new BroadcastService.Request("1.2 3.4", 5, 2);
+        service.enqueue(List.of(waiting));
+        service.broadcastNow(dial);
+        assertEquals(dial, service.current());
+        assertEquals(1, service.active().size());
+        time.set(5_000_000_000L);
+        service.update();
+        assertFalse(service.isRunning());
+        assertEquals(List.of(waiting), service.queued());
+        service.start();
+        assertEquals(waiting, service.current());
+    }
+
+    @Test
     void powerSwitchRotatesInOrderUntilManualStop() {
         AtomicLong time = new AtomicLong();
         BroadcastService service = new BroadcastService(time::get);

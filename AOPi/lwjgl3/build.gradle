@@ -182,6 +182,14 @@ tasks.register('analysisUiSmokeTest', JavaExec) {
     jvmArgs application.applicationDefaultJvmArgs
 }
 
+tasks.register('ratesUiSmokeTest', JavaExec) {
+    dependsOn smokeTestClasses
+    classpath = sourceSets.smokeTest.runtimeClasspath
+    mainClass = 'de.isuret.polos.aopi.desktop.RatesUiSmokeTest'
+    workingDir = rootProject.projectDir
+    jvmArgs application.applicationDefaultJvmArgs
+}
+
 tasks.register('broadcastUiSmokeTest', JavaExec) {
     dependsOn smokeTestClasses
     classpath = sourceSets.smokeTest.runtimeClasspath

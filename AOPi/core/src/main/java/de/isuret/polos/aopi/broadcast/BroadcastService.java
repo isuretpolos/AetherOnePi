@@ -46,6 +46,7 @@ public class BroadcastService {
     private final ArrayDeque<Pending> queue = new ArrayDeque<>();
     private final List<Report> reports = new ArrayList<>();
     private boolean running;
+    private int heldQueueSize;
     private boolean powerSwitch;
     private final Map<String, Future<Integer>> checks = new HashMap<>();
     private static final long TARGET_INTERVAL = TimeUnit.SECONDS.toNanos(10);
@@ -138,9 +139,26 @@ public class BroadcastService {
             throw new IllegalArgumentException("Queue between 1 and 500 broadcasts.");
         }
         List.copyOf(requests).forEach(request -> queue.addLast(new Pending(request)));
+        if (heldQueueSize > 0) {
+            heldQueueSize += requests.size();
+        }
+    }
+
+    /** A direct dial broadcast must not start an idle queue of unrelated rates. */
+    public void broadcastNow(Request request) {
+        if (active.size() >= concurrency && queue.size() >= 500) {
+            throw new IllegalArgumentException("The broadcast queue is full.");
+        }
+        if (!running) {
+            heldQueueSize = queue.size();
+        }
+        queue.addFirst(new Pending(request));
+        running = true;
+        fillSlots(clock.getAsLong());
     }
 
     public void start() {
+        heldQueueSize = 0;
         if (!queue.isEmpty()) {
             running = true;
             fillSlots(clock.getAsLong());
@@ -158,7 +176,7 @@ public class BroadcastService {
     }
 
     private void fillSlots(long now) {
-        while (running && active.size() < concurrency && !queue.isEmpty()) {
+        while (running && active.size() < concurrency && queue.size() > heldQueueSize) {
             active.add(queue.removeFirst().start(now));
         }
         running = !active.isEmpty();
@@ -235,7 +253,11 @@ public class BroadcastService {
             finish(unit, "Completed", request.seconds());
             units.remove();
             if (powerSwitch) {
-                queue.addLast(new Pending(unit.originalRequest()));
+                if (heldQueueSize == 0) {
+                    queue.addLast(new Pending(unit.originalRequest()));
+                } else {
+                    queue.addFirst(new Pending(unit.originalRequest()));
+                }
             }
         }
         if (running) {
@@ -316,6 +338,9 @@ public class BroadcastService {
     public void removeQueued(int index) {
         List<Pending> requests = new ArrayList<>(queue);
         Pending removed = requests.remove(index);
+        if (index >= queue.size() - heldQueueSize) {
+            heldQueueSize--;
+        }
         if (removed.paused() != null) {
             cancelCheck(removed.paused());
         }
@@ -324,6 +349,7 @@ public class BroadcastService {
     }
 
     public void clearQueue() {
+        heldQueueSize = 0;
         for (Pending item : queue) {
             if (item.paused() != null) {
                 cancelCheck(item.paused());
