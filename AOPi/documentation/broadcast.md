@@ -132,6 +132,11 @@ are in the copied `Binaural` class; playback uses the desktop's Java Sound devic
 removes the current rate from rotation. STOP ALL ends broadcasting and clears the
 queue. Switching Power switch off lets active and queued rates finish once.
 
+**Completion notification** sends one desktop notification when the last active
+rate completes and the queue is empty. Stopping a broadcast manually does not
+trigger a notification. If the system tray is unavailable, the message appears
+in the application footer.
+
 With **Use delta time**, a rate with a target GV repeats in 20-second rounds until
 its GV exceeds the original target. Only then does Power switch requeue it for
 another cycle with its original duration, multiplier, and target GV.

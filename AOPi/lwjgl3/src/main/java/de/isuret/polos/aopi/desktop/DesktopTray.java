@@ -69,6 +69,30 @@ public final class DesktopTray implements AutoCloseable {
         return installed;
     }
 
+    public boolean showNotification(String message) {
+        if (!installed) {
+            return false;
+        }
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            Thread.ofVirtual().start(() -> {
+                if (!WindowsNotification.show(message)) {
+                    showTrayMessage(message);
+                }
+            });
+        } else {
+            showTrayMessage(message);
+        }
+        return true;
+    }
+
+    private void showTrayMessage(String message) {
+        SwingUtilities.invokeLater(() -> {
+            if (!closed && icon != null) {
+                icon.displayMessage("AetherOnePi", message, TrayIcon.MessageType.INFO);
+            }
+        });
+    }
+
     @Override
     public void close() {
         Runnable remove = () -> {

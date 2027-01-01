@@ -24,7 +24,17 @@ public class DesktopWindowController extends Lwjgl3WindowAdapter implements Wind
 
     private final ApplicationSettings settings;
     private Lwjgl3Window window;
+    private DesktopTray tray;
     private final List<BroadcastWindow> broadcasts = new ArrayList<>();
+
+    public void setTray(DesktopTray tray) {
+        this.tray = tray;
+    }
+
+    @Override
+    public boolean showNotification(String message) {
+        return tray != null && tray.showNotification(message);
+    }
 
     @Override
     public void updateBroadcastWindows(BroadcastService service, BroadcastVisual visual) {

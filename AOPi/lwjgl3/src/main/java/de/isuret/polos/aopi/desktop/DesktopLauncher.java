@@ -42,6 +42,7 @@ public final class DesktopLauncher {
         AopiApplication application = new AopiApplication(settings, repository, windowController, loadFailed,
                 new DesktopHotbitsBackend(), new DesktopRateFilePicker(), new DesktopBroadcastImagePicker(), new DesktopSigilFilePicker());
         try (DesktopTray tray = new DesktopTray()) {
+            windowController.setTray(tray);
             configuration.setWindowListener(new com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter() {
                 @Override
                 public void created(com.badlogic.gdx.backends.lwjgl3.Lwjgl3Window window) {

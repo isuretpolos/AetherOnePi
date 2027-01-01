@@ -394,8 +394,9 @@ public class BroadcastPage extends Table {
         if (report != null && !report.id().equals(latestId)) {
             latestId = report.id();
             lastReport.setText(report.asText());
-            if (settings.isEnabled(Setting.NOTIFICATIONS) && report.outcome().equals("Completed")) {
-                notification.accept("Broadcast completed: " + report.signature());
+            if (settings.isEnabled(Setting.NOTIFICATIONS) && report.outcome().equals("Completed")
+                    && !service.isRunning() && service.queuedCount() == 0) {
+                notification.accept("Broadcast queue completed.");
             }
         }
         persistNewReports();

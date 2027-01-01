@@ -60,8 +60,8 @@ The analysis high-hit option selects a scoring threshold of 1000 instead of 100
 on the next analysis. Other future options do not yet start watchlist analysis,
 sound, or hardware broadcasting. The desktop Broadcast page uses single-rate
 queuing, delta time, the original safety-word branch, image layers, both original
-sound modes, and footer completion notifications;
-see [Broadcast](broadcast.md) for details and remaining legacy options.
+sound modes, and desktop completion notifications.
+See [Broadcast](broadcast.md) for details and remaining legacy options.
 The overlay option refers to the original global broadcast overlay, not the dark
 dashboard background. The font-size setting is already active throughout the UI.
 

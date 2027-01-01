@@ -15,4 +15,6 @@ public interface WindowModeController {
     void updateBroadcastWindows(BroadcastService service, BroadcastVisual visual);
 
     void closeBroadcastWindows();
+
+    boolean showNotification(String message);
 }

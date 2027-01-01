@@ -36,7 +36,15 @@ public final class BroadcastUiSmokeTest {
         SettingsRepository repository = new SettingsRepository(new FileHandle(directory.toFile()));
         var settings = repository.load();
         settings.setEnabled(Setting.BROADCAST_SINGLE_RATES, true);
-        DesktopWindowController controller = new DesktopWindowController(settings);
+        settings.setEnabled(Setting.NOTIFICATIONS, true);
+        var notifications = new java.util.ArrayList<String>();
+        DesktopWindowController controller = new DesktopWindowController(settings) {
+            @Override
+            public boolean showNotification(String message) {
+                notifications.add(message);
+                return true;
+            }
+        };
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
         configuration.setTitle("AOPi broadcast UI check");
         configuration.setForegroundFPS(30);
@@ -103,6 +111,7 @@ public final class BroadcastUiSmokeTest {
                         click(stage, "dashboard-tab");
                         phase++;
                     } else if (phase == 5 && reportCount(directory) == 2) {
+                        require(notifications.size() == 1, "Expected a single notification for both rates.");
                         require(((StatusLight) stage.getRoot().findActor("broadcast-indicator")).getState()
                                 == StatusLight.State.OFF, "Broadcast did not finish in the background.");
                         click(stage, "broadcast-tab");
@@ -120,6 +129,7 @@ public final class BroadcastUiSmokeTest {
                         click(stage, "broadcast-stop");
                         phase++;
                     } else if (phase == 8 && text(stage, "broadcast-report").contains("Stopped")) {
+                        require(notifications.size() == 1, "Manual stop triggered a completion notification.");
                         click(stage, "broadcast-save-case");
                         phase++;
                     } else if (phase == 9 && enabled(stage, "session-save")) {

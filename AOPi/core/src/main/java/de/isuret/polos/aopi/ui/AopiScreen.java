@@ -147,7 +147,7 @@ public class AopiScreen extends ScreenAdapter {
                 settings, analysisPage::currentResult, report -> {
                     selectSession();
                     sessionPage.attachBroadcast(report);
-                }, message::setText, cachedHotbits,
+                }, this::notifyBroadcastCompletion, cachedHotbits,
                 () -> hotbits == null ? 0 : hotbits.snapshot().cachedPackages(), broadcastImagePicker,
                 dataDirectory.file().toPath(), windowMode);
         broadcastScroll = scrollPane(broadcastPage);
@@ -394,7 +394,7 @@ public class AopiScreen extends ScreenAdapter {
 
     public void stopAllBroadcasts() {
         broadcasts.stopAll();
-        broadcastPage.update(message::setText);
+        broadcastPage.update(this::notifyBroadcastCompletion);
         message.setText("All broadcasts stopped.");
     }
 
@@ -615,6 +615,12 @@ public class AopiScreen extends ScreenAdapter {
         dialog.show(stage);
     }
 
+    private void notifyBroadcastCompletion(String text) {
+        if (!windowMode.showNotification(text)) {
+            message.setText(text);
+        }
+    }
+
     private void openWebsite(String url) {
         if (!Gdx.net.openURI(url)) {
             showDialog("Open website", "Your browser could not be opened.\n\n" + url);
@@ -724,7 +730,7 @@ public class AopiScreen extends ScreenAdapter {
         settingsPage.update(delta, settingsRepository);
         analysisPage.update();
         imagePage.update();
-        broadcastPage.update(message::setText);
+        broadcastPage.update(this::notifyBroadcastCompletion);
         broadcastLight.setState(broadcasts.isRunning() ? StatusLight.State.ON : StatusLight.State.OFF);
         secureRandomLight.setState(cachedHotbits.isUsingSecureRandom() ? StatusLight.State.WARNING : StatusLight.State.OFF);
         ScreenUtils.clear(0.03f, 0.02f, 0.06f, 1);

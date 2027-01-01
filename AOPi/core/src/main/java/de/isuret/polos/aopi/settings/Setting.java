@@ -16,7 +16,7 @@ public enum Setting {
     SAFETY_SWITCH("Broadcasting", "safety.switch", "Safety switch", true,
             "Enable the original broadcast safety-switch mode."),
     NOTIFICATIONS("Broadcasting", "notification.after.broadcast", "Completion notification", false,
-            "Show a notification after a broadcast finishes."),
+            "Show a desktop notification when the entire broadcast queue finishes."),
     HIGH_MAX_HIT("Analysis", "analysis.very.high.max.hit", "Higher analysis hit limit", false,
             "Use 1000 instead of 100 as the analysis hit limit."),
     WATCHLIST("Analysis", "watchlist.activate", "Activate watchlist", false,
