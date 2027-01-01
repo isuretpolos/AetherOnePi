@@ -359,10 +359,10 @@ public class BroadcastPage extends Table {
         stop.setDisabled(!service.isRunning());
         save.setDisabled(latest() == null);
         if (active == null) {
-            current.setText("Idle | Queued: " + service.queued().size());
+            current.setText("Idle | Queued: " + service.queuedCount());
         } else {
             current.setText("Active: " + service.active().size() + " / "
-                    + (settings.isEnabled(Setting.BROADCAST_SINGLE_RATES) ? 1 : 8) + " | Queued: " + service.queued().size());
+                    + (settings.isEnabled(Setting.BROADCAST_SINGLE_RATES) ? 1 : 8) + " | Queued: " + service.queuedCount());
         }
         var report = latest();
         if (report != null && !report.id().equals(latestId)) {

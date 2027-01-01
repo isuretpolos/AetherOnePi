@@ -130,6 +130,41 @@ class BroadcastServiceTest {
     }
 
     @Test
+    void switchingToSingleRatePausesOthersAndPreservesTheirTimingAndTargets() {
+        AtomicLong time = new AtomicLong();
+        BroadcastService service = new BroadcastService(time::get);
+        var first = new BroadcastService.Request("First", 5, 1, 800);
+        var second = new BroadcastService.Request("Second", 10, 2, 700);
+        var third = new BroadcastService.Request("Third", 15, 3, 600);
+        service.enqueue(List.of(first, second, third));
+        service.start();
+        time.set(2_500_000_000L);
+        service.setSingleRate(true);
+        assertEquals(1, service.active().size());
+        assertEquals(first, service.current());
+        assertEquals(List.of(second, third), service.queued());
+
+        time.set(5_000_000_000L);
+        service.update(() -> CompletableFuture.completedFuture(750));
+        assertEquals(1, service.active().size());
+        assertEquals("First", service.current().signature());
+        time.set(25_000_000_000L);
+        service.update(() -> CompletableFuture.completedFuture(850));
+        assertEquals(second, service.current());
+        assertEquals(2.5, service.elapsedSeconds());
+        assertEquals(List.of(third), service.queued());
+
+        service.setSingleRate(false);
+        service.update();
+        assertEquals(2, service.active().size());
+        assertEquals(2.5, service.elapsedSeconds(service.active().getLast()));
+        time.set(32_500_000_000L);
+        service.update(() -> CompletableFuture.completedFuture(750));
+        assertEquals(third, service.current());
+        assertEquals(2, service.reports().size());
+    }
+
+    @Test
     void jobsReceiveTheirFullDurationRegardlessOfFrameRate() {
         AtomicLong time = new AtomicLong();
         BroadcastService service = new BroadcastService(time::get);

@@ -42,7 +42,7 @@ public class BroadcastService {
     }
 
     private final LongSupplier clock;
-    private final ArrayDeque<Request> queue = new ArrayDeque<>();
+    private final ArrayDeque<Pending> queue = new ArrayDeque<>();
     private final List<Report> reports = new ArrayList<>();
     private boolean running;
     private final Map<String, Future<Integer>> checks = new HashMap<>();
@@ -55,6 +55,20 @@ public class BroadcastService {
         }
     }
 
+    private record Pending(Request request, Unit paused, long elapsedNanos) {
+        Pending(Request request) {
+            this(request, null, 0);
+        }
+
+        Unit start(long now) {
+            if (paused == null) {
+                return new Unit(UUID.randomUUID().toString(), request, now, Instant.now(), 0, null);
+            }
+            return new Unit(paused.id(), request, now - elapsedNanos, paused.started(),
+                    paused.previousSeconds(), paused.lastGv());
+        }
+    }
+
     private final List<Unit> active = new ArrayList<>();
     private int concurrency = 8;
     private final java.util.Map<String, Integer> resonances = new java.util.LinkedHashMap<>();
@@ -64,6 +78,15 @@ public class BroadcastService {
 
     public void setSingleRate(boolean single) {
         concurrency = single ? 1 : 8;
+        if (active.size() <= concurrency) {
+            return;
+        }
+        long now = clock.getAsLong();
+        // Move interrupted rates ahead of unstarted work, preserving their original order.
+        while (active.size() > concurrency) {
+            Unit unit = active.removeLast();
+            queue.addFirst(new Pending(unit.request(), unit, now - unit.startedNanos()));
+        }
     }
 
     public List<Unit> active() {
@@ -103,7 +126,7 @@ public class BroadcastService {
         if (requests.isEmpty() || queue.size() + requests.size() > 500) {
             throw new IllegalArgumentException("Queue between 1 and 500 broadcasts.");
         }
-        queue.addAll(List.copyOf(requests));
+        List.copyOf(requests).forEach(request -> queue.addLast(new Pending(request)));
     }
 
     public void start() {
@@ -115,8 +138,9 @@ public class BroadcastService {
 
     /** Apply the visible controls to pending rates; already running units retain their timing. */
     public void start(int seconds, int intensity) {
-        List<Request> pending = queue.stream()
-                .map(request -> request.withTiming(seconds, intensity)).toList();
+        List<Pending> pending = queue.stream()
+                .map(item -> item.paused() == null ? new Pending(item.request().withTiming(seconds, intensity)) : item)
+                .toList();
         queue.clear();
         queue.addAll(pending);
         start();
@@ -124,7 +148,7 @@ public class BroadcastService {
 
     private void fillSlots(long now) {
         while (running && active.size() < concurrency && !queue.isEmpty()) {
-            active.add(new Unit(UUID.randomUUID().toString(), queue.removeFirst(), now, Instant.now(), 0, null));
+            active.add(queue.removeFirst().start(now));
         }
         running = !active.isEmpty();
     }
@@ -194,15 +218,19 @@ public class BroadcastService {
     }
 
     private void finish(Unit unit, String outcome, double elapsed) {
-        Future<Integer> check = checks.remove(unit.id());
-        if (check != null) {
-            check.cancel(true);
-        }
+        cancelCheck(unit);
         reports.add(new Report(UUID.randomUUID().toString(), unit.request().signature(),
                 unit.previousSeconds() + unit.request().seconds(), unit.request().intensity(), unit.started(),
                 Instant.now(), unit.previousSeconds() + elapsed, outcome));
         if (reports.size() > 200) {
             reports.removeFirst();
+        }
+    }
+
+    private void cancelCheck(Unit unit) {
+        Future<Integer> check = checks.remove(unit.id());
+        if (check != null) {
+            check.cancel(true);
         }
     }
 
@@ -218,18 +246,30 @@ public class BroadcastService {
         return running;
     }
 
+    public int queuedCount() {
+        return queue.size();
+    }
+
     public List<Request> queued() {
-        return List.copyOf(queue);
+        return queue.stream().map(Pending::request).toList();
     }
 
     public void removeQueued(int index) {
-        List<Request> requests = new ArrayList<>(queue);
-        requests.remove(index);
+        List<Pending> requests = new ArrayList<>(queue);
+        Pending removed = requests.remove(index);
+        if (removed.paused() != null) {
+            cancelCheck(removed.paused());
+        }
         queue.clear();
         queue.addAll(requests);
     }
 
     public void clearQueue() {
+        for (Pending item : queue) {
+            if (item.paused() != null) {
+                cancelCheck(item.paused());
+            }
+        }
         queue.clear();
     }
 
