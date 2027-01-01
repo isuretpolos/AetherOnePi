@@ -83,7 +83,12 @@ public final class RatesUiSmokeTest {
                         capture(directory, "compact");
                         click(stage, "rates-broadcast");
                     }
-                    case 35 -> {
+                    case 65 -> {
+                        var saved = new SettingsRepository(new FileHandle(directory.toFile())).load().getRateGrid().toJson();
+                        if (saved.getInt("base") != 44 || saved.get("positions").size != 1
+                                || saved.get("positions").child.size != 2) {
+                            throw new AssertionError("Rates controls did not automatically save the grid.");
+                        }
                         TextField signature = stage.getRoot().findActor("broadcast-signature");
                         if (!"0.0 0.0".equals(signature.getText())) {
                             throw new AssertionError("Unexpected minimum grid: " + signature.getText());

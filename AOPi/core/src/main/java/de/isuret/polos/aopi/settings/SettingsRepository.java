@@ -42,6 +42,11 @@ public class SettingsRepository {
                 }
             }
         }
+        try {
+            settings.getRateGrid().restore(parsed.get("rateGrid"));
+        } catch (RuntimeException ignored) {
+            // Invalid dial settings must not prevent the rest of the preferences from loading.
+        }
         JsonValue size = parsed.get("fontSize");
         JsonValue lastRateList = parsed.get("lastRateList");
         if (lastRateList != null && lastRateList.isString()) {
@@ -85,6 +90,8 @@ public class SettingsRepository {
     }
 
     public void save(ApplicationSettings settings) throws IOException {
+        document.remove("rateGrid");
+        document.addChild("rateGrid", settings.getRateGrid().toJson());
         document.remove("lastRateList");
         document.addChild("lastRateList", new JsonValue(settings.getLastRateList()));
         JsonValue appearance = document.get("appearance");

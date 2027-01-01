@@ -1,5 +1,7 @@
 package de.isuret.polos.aopi.settings;
 
+import de.isuret.polos.aopi.rates.RateGrid;
+
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -17,6 +19,11 @@ public class ApplicationSettings {
     private String panelColor = DEFAULT_PANEL_COLOR;
     private int panelTransparency;
     private String lastRateList = "";
+    private final RateGrid rateGrid = new RateGrid();
+
+    public RateGrid getRateGrid() {
+        return rateGrid;
+    }
 
     public ApplicationSettings() {
         for (Setting setting : Setting.values()) {

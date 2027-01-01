@@ -23,7 +23,7 @@ import java.util.function.Consumer;
 public final class RatesPage extends WidgetGroup implements Disposable {
 
     private static final Color GOLD = Color.valueOf("E6BD77");
-    private final RateGrid grid = new RateGrid();
+    private final RateGrid grid;
     private final Skin skin;
     private final KnobGrid knobs = new KnobGrid();
     private final MasterDial master = new MasterDial();
@@ -35,8 +35,10 @@ public final class RatesPage extends WidgetGroup implements Disposable {
     private final TextButton moreRows;
     private DialArtwork artwork;
 
-    public RatesPage(Skin skin, Consumer<String> broadcast) {
+    public RatesPage(Skin skin, RateGrid grid, Runnable settingsChanged, Consumer<String> broadcast) {
         this.skin = skin;
+        this.grid = grid;
+        grid.onChange(settingsChanged);
         setName("rates-page");
         viewport = new ScrollPane(knobs, skin);
         viewport.setFadeScrollBars(false);
@@ -68,6 +70,9 @@ public final class RatesPage extends WidgetGroup implements Disposable {
         for (int base : new int[]{10, 44, 100}) {
             TextButton choice = button("Base " + base, "base-" + base, () -> grid.setBase(base));
             bases.add(choice);
+            if (grid.base() == base) {
+                choice.setChecked(true);
+            }
             scales.add(choice);
             if (base == 44) {
                 scales.row();

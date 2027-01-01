@@ -156,7 +156,7 @@ public class AopiScreen extends ScreenAdapter {
                 () -> hotbits == null ? 0 : hotbits.snapshot().cachedPackages(), broadcastImagePicker,
                 dataDirectory.file().toPath(), windowMode);
         broadcastScroll = scrollPane(broadcastPage);
-        ratesPage = new RatesPage(skin, signature -> {
+        ratesPage = new RatesPage(skin, settings.getRateGrid(), settingsPage::changedSettings, signature -> {
             broadcastPage.broadcastRate(signature);
             selectBroadcast();
         });
