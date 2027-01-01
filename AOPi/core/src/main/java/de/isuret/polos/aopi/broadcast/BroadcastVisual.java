@@ -68,6 +68,9 @@ public class BroadcastVisual extends Widget implements Disposable {
             ids.add(unit.id());
             context.setBroadcastId(unit.id());
             Surface surface = surfaces.computeIfAbsent(unit.id(), ignored -> new Surface(unit));
+            if (service.checkingVitality(unit)) {
+                continue;
+            }
             double elapsed = service.elapsedSeconds(unit);
             // Original Processing runs at 60 fps. Limit catch-up after a suspended desktop.
             int frames = Math.min(4, Math.max(1, (int) ((elapsed - surface.renderedSeconds) * 60)));
@@ -156,7 +159,11 @@ public class BroadcastVisual extends Widget implements Disposable {
             if (title.length() > 24) {
                 title = title.substring(0, 21) + "...";
             }
-            String caption = title + " | " + remaining + " s";
+            String timer = service.checkingVitality(unit) ? "Checking GV" : remaining + " s";
+            String caption = title + " | " + timer;
+            if (unit.lastGv() != null) {
+                caption = timer + " | GV " + unit.lastGv() + " / " + unit.request().targetGv() + " | " + title;
+            }
             font.draw(batch, caption, x + 3, top - 2, 0, caption.length(),
                     tileWidth - 8, com.badlogic.gdx.utils.Align.left, false, "...");
             // This Batch overload takes the lower-left UV first. Framebuffers

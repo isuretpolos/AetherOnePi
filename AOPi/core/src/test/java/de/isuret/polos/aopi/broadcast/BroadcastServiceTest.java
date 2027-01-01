@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -15,6 +16,67 @@ class BroadcastServiceTest {
 
     @TempDir
     Path directory;
+
+    @Test
+    void repeatsOnlyUntilStrictlyAboveOriginalTargetAndReportsTotalDuration() {
+        AtomicLong time = new AtomicLong();
+        BroadcastService service = new BroadcastService(time::get);
+        service.enqueue(List.of(new BroadcastService.Request("Rate", 60, 1, 900)));
+        service.start(5, 3);
+        time.set(4_999_999_999L);
+        service.update(() -> fail("Checked before the initial duration elapsed"));
+        time.set(5_000_000_000L);
+        for (int gv : List.of(899, 900)) {
+            service.update(() -> CompletableFuture.completedFuture(gv));
+            assertEquals(20, service.current().seconds());
+            assertEquals(900, service.current().targetGv());
+            assertEquals(3, service.current().intensity());
+            assertTrue(service.reports().isEmpty());
+            time.addAndGet(19_999_999_999L);
+            service.update(() -> fail("Checked before 20 seconds elapsed"));
+            time.incrementAndGet();
+        }
+        service.update(() -> CompletableFuture.completedFuture(901));
+        assertFalse(service.isRunning());
+        assertEquals(1, service.reports().size());
+        assertEquals(45, service.reports().getFirst().elapsedSeconds());
+        assertEquals(45, service.reports().getFirst().seconds());
+        assertEquals("Completed", service.reports().getFirst().outcome());
+    }
+
+    @Test
+    void parallelRatesKeepIndependentTargetsAndStopCancelsPendingCheck() {
+        AtomicLong time = new AtomicLong();
+        BroadcastService service = new BroadcastService(time::get);
+        service.enqueue(List.of(new BroadcastService.Request("Same", 1, 1, 400),
+                new BroadcastService.Request("Same", 1, 1, 800),
+                new BroadcastService.Request("No target", 1, 1)));
+        service.start();
+        time.set(1_000_000_000L);
+        service.update(() -> CompletableFuture.completedFuture(600));
+        assertEquals(2, service.reports().size());
+        assertEquals(800, service.current().targetGv());
+        time.addAndGet(20_000_000_000L);
+        CompletableFuture<Integer> pending = new CompletableFuture<>();
+        service.update(() -> pending);
+        service.update(() -> fail("Duplicate check"));
+        service.stopCurrent();
+        assertTrue(pending.isCancelled());
+        assertFalse(service.isRunning());
+        assertEquals("Stopped", service.reports().getLast().outcome());
+    }
+
+    @Test
+    void disabledDeltaTimeKeepsNormalTimerEvenWithTarget() {
+        AtomicLong time = new AtomicLong();
+        BroadcastService service = new BroadcastService(time::get);
+        service.enqueue(List.of(new BroadcastService.Request("Rate", 30, 1, 10)));
+        service.start();
+        time.set(30_000_000_000L);
+        service.update();
+        assertFalse(service.isRunning());
+        assertEquals(30, service.reports().getFirst().seconds());
+    }
 
     @Test
     void startUsesUpdatedControlsAndCompletesAfterTwentySeconds() {

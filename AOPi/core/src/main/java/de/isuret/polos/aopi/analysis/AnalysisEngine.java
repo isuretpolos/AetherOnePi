@@ -155,7 +155,7 @@ public class AnalysisEngine {
         return best;
     }
 
-    private int vitality() throws IOException {
+    public int vitality() throws IOException {
         int value = Math.max(draw(1001), Math.max(draw(1001), draw(1001)));
         if (value > 950) {
             for (int trial = 0; trial < 256; trial++) {

@@ -4,7 +4,7 @@ package de.isuret.polos.aopi.settings;
 public enum Setting {
 
     BROADCAST_DELTA_TIME("Broadcasting", "broadcast.delta.time", "Use delta time", false,
-            "Adjust broadcast duration using the difference in general vitality."),
+            "For rates with a target GV, repeat in 20-second rounds until a fresh GV exceeds the original target."),
     BROADCAST_SINGLE_RATES("Broadcasting", "broadcast.single.rates.only", "One rate at a time", false,
             "Process individual rates sequentially instead of broadcasting several together."),
     BROADCAST_EMBEDDED("Broadcasting", "broadcast.embedded", "Embedded broadcast view", true,

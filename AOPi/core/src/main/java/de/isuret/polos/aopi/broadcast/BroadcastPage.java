@@ -13,6 +13,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
+import de.isuret.polos.aopi.analysis.AnalysisEngine;
 import de.isuret.polos.aopi.analysis.AnalysisResult;
 import de.isuret.polos.aopi.settings.ApplicationSettings;
 import de.isuret.polos.aopi.settings.Setting;
@@ -22,6 +23,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -34,6 +36,9 @@ public class BroadcastPage extends Table {
     private final BroadcastHistory history;
     private final ApplicationSettings settings;
     private final Supplier<AnalysisResult> analysis;
+    private final Supplier<Future<Integer>> checkVitality;
+    private List<String> copiedRates = List.of();
+    private Integer copiedTargetGv;
     private final Skin skin;
     private final TextArea signature;
     private final TextField seconds;
@@ -74,6 +79,8 @@ public class BroadcastPage extends Table {
         this.history = history;
         this.settings = settings;
         this.analysis = analysis;
+        AnalysisEngine engine = new AnalysisEngine(hotbits::nextInt, ignored -> { });
+        checkVitality = () -> io.submit(engine::vitality);
         this.collectionsDirectory = dataDirectory.resolve("data_images");
         this.settingsChanged = settingsChanged;
         this.imagePicker = imagePicker;
@@ -184,6 +191,8 @@ public class BroadcastPage extends Table {
     }
 
     public void useRates(List<String> rates) {
+        copiedRates = List.copyOf(rates);
+        copiedTargetGv = currentTargetGv();
         signature.setText(String.join("\n", rates));
         status.setText("Analysis rates copied. ADD TO QUEUE or START when ready.");
     }
@@ -273,7 +282,13 @@ public class BroadcastPage extends Table {
     }
 
     private void enqueue(boolean run) {
-        enqueue(signature.getText().lines().map(String::strip).filter(line -> !line.isEmpty()).toList(), run);
+        List<String> rates = signature.getText().lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
+        enqueue(rates, run, rates.equals(copiedRates) ? copiedTargetGv : currentTargetGv());
+    }
+
+    private Integer currentTargetGv() {
+        AnalysisResult result = analysis.get();
+        return result == null ? null : result.generalVitality();
     }
 
     private void startSuperFastRepeater() {
@@ -296,13 +311,13 @@ public class BroadcastPage extends Table {
 
     /** Append one rate using the current duration/multiplier, without starting or replacing the queue. */
     public String queueRate(String rate) {
-        if (enqueue(List.of(rate), false)) {
+        if (enqueue(List.of(rate), false, currentTargetGv())) {
             status.setText("Queued: " + rate);
         }
         return status.getText().toString();
     }
 
-    private boolean enqueue(List<String> signatures, boolean run) {
+    private boolean enqueue(List<String> signatures, boolean run, Integer targetGv) {
         try {
             Parameters parameters = parameters();
             List<BroadcastService.Request> requests = new ArrayList<>();
@@ -310,7 +325,7 @@ public class BroadcastPage extends Table {
                 throw new IllegalArgumentException("The queue supports at most 500 items.");
             }
             for (String value : signatures) {
-                requests.add(new BroadcastService.Request(value, parameters.seconds(), parameters.multiplier()));
+                requests.add(new BroadcastService.Request(value, parameters.seconds(), parameters.multiplier(), targetGv));
             }
             service.enqueue(requests);
             if (run) {
@@ -332,19 +347,12 @@ public class BroadcastPage extends Table {
         if (duration < 1 || duration > 86400 || strength < 1 || strength > 1000) {
             throw new IllegalArgumentException("Use 1–86400 seconds and intensity 1–1000.");
         }
-        if (settings.isEnabled(Setting.BROADCAST_DELTA_TIME)) {
-            AnalysisResult result = analysis.get();
-            if (result != null && result.generalVitality() != null && result.generalVitality() > 0
-                    && result.generalVitality() < duration) {
-                duration -= result.generalVitality();
-            }
-        }
         return new Parameters(duration, strength);
     }
 
     public void update(Consumer<String> notification) {
         service.setSingleRate(settings.isEnabled(Setting.BROADCAST_SINGLE_RATES));
-        service.update();
+        service.update(settings.isEnabled(Setting.BROADCAST_DELTA_TIME) ? checkVitality : null);
         visual.update();
         var active = service.current();
         start.setDisabled(false);

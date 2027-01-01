@@ -3,14 +3,26 @@ package de.isuret.polos.aopi.broadcast;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Future;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /** Render-thread queue driven by monotonic time, independent of frames and tab visibility. */
 public class BroadcastService {
 
-    public record Request(String signature, int seconds, int intensity) {
+    public record Request(String signature, int seconds, int intensity, Integer targetGv) {
+        public Request(String signature, int seconds, int intensity) {
+            this(signature, seconds, intensity, null);
+        }
+
+        Request withTiming(int seconds, int intensity) {
+            return new Request(signature, seconds, intensity, targetGv);
+        }
+
         public Request {
             signature = signature.strip();
             if (signature.isEmpty() || signature.length() > 20000 || seconds < 1 || seconds > 86400
@@ -33,7 +45,14 @@ public class BroadcastService {
     private final ArrayDeque<Request> queue = new ArrayDeque<>();
     private final List<Report> reports = new ArrayList<>();
     private boolean running;
-    public record Unit(String id, Request request, long startedNanos, Instant started) {
+    private final Map<String, Future<Integer>> checks = new HashMap<>();
+
+    public record Unit(String id, Request request, long startedNanos, Instant started, int previousSeconds,
+                       Integer lastGv) {
+        Unit repeat(long now, int gv) {
+            return new Unit(UUID.randomUUID().toString(), request.withTiming(20, request.intensity()),
+                    now, started, previousSeconds + request.seconds(), gv);
+        }
     }
 
     private final List<Unit> active = new ArrayList<>();
@@ -97,7 +116,7 @@ public class BroadcastService {
     /** Apply the visible controls to pending rates; already running units retain their timing. */
     public void start(int seconds, int intensity) {
         List<Request> pending = queue.stream()
-                .map(request -> new Request(request.signature(), seconds, intensity)).toList();
+                .map(request -> request.withTiming(seconds, intensity)).toList();
         queue.clear();
         queue.addAll(pending);
         start();
@@ -105,21 +124,49 @@ public class BroadcastService {
 
     private void fillSlots(long now) {
         while (running && active.size() < concurrency && !queue.isEmpty()) {
-            active.add(new Unit(UUID.randomUUID().toString(), queue.removeFirst(), now, Instant.now()));
+            active.add(new Unit(UUID.randomUUID().toString(), queue.removeFirst(), now, Instant.now(), 0, null));
         }
         running = !active.isEmpty();
     }
 
     public void update() {
-        long now = clock.getAsLong();
-        for (Unit unit : List.copyOf(active)) {
-            if (elapsedSeconds(unit) >= unit.request().seconds()) {
-                finish(unit, "Completed", unit.request().seconds());
-                active.remove(unit);
+        update(null);
+    }
+
+    public boolean checkingVitality(Unit unit) {
+        return checks.containsKey(unit.id());
+    }
+
+    public void update(Supplier<Future<Integer>> checkVitality) {
+        var units = active.listIterator();
+        while (units.hasNext()) {
+            Unit unit = units.next();
+            Request request = unit.request();
+            if (elapsedSeconds(unit) < request.seconds()) {
+                continue;
             }
+            if (checkVitality != null && request.targetGv() != null) {
+                Future<Integer> check = checks.computeIfAbsent(unit.id(), ignored -> checkVitality.get());
+                if (!check.isDone()) {
+                    continue;
+                }
+                checks.remove(unit.id());
+                if (check.state() != Future.State.SUCCESS) {
+                    finish(unit, "GV check failed", request.seconds());
+                    units.remove();
+                    continue;
+                }
+                int gv = check.resultNow();
+                if (gv <= request.targetGv()) {
+                    units.set(unit.repeat(clock.getAsLong(), gv));
+                    continue;
+                }
+            }
+            finish(unit, "Completed", request.seconds());
+            units.remove();
         }
         if (running) {
-            fillSlots(now);
+            fillSlots(clock.getAsLong());
         }
     }
 
@@ -147,8 +194,13 @@ public class BroadcastService {
     }
 
     private void finish(Unit unit, String outcome, double elapsed) {
-        reports.add(new Report(UUID.randomUUID().toString(), unit.request().signature(), unit.request().seconds(),
-                unit.request().intensity(), unit.started(), Instant.now(), elapsed, outcome));
+        Future<Integer> check = checks.remove(unit.id());
+        if (check != null) {
+            check.cancel(true);
+        }
+        reports.add(new Report(UUID.randomUUID().toString(), unit.request().signature(),
+                unit.previousSeconds() + unit.request().seconds(), unit.request().intensity(), unit.started(),
+                Instant.now(), unit.previousSeconds() + elapsed, outcome));
         if (reports.size() > 200) {
             reports.removeFirst();
         }

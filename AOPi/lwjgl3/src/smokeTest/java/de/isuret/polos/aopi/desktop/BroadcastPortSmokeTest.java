@@ -137,8 +137,8 @@ public final class BroadcastPortSmokeTest {
                     for (int frame = 0; frame < 120; frame++) {
                         drawLayerFrame(context, new Random());
                         context.loadPixels();
-                        float baseAlpha = (100 - expectedBase.nextInt(101)) / 100f;
-                        float overlayAlpha = (100 - expectedOverlay.nextInt(101)) / 100f;
+                        float baseAlpha = (100 - nextTransparency(expectedBase)) / 100f;
+                        float overlayAlpha = (100 - nextTransparency(expectedOverlay)) / 100f;
                         float expectedRed = 255 * overlayAlpha + 8 * (1 - baseAlpha) * (1 - overlayAlpha);
                         float expectedGreen = (255 * baseAlpha + 5 * (1 - baseAlpha)) * (1 - overlayAlpha);
                         require(Math.abs(context.red(context.pixels[100]) - expectedRed) < 6
@@ -210,9 +210,15 @@ public final class BroadcastPortSmokeTest {
         return new BroadcastImage(name, new Texture(pixels), pixels);
     }
 
+    private static int nextTransparency(Random random) {
+        return random.nextInt(10) == 9 ? random.nextInt(101) : 100;
+    }
+
     private static int seedForTransparency(int transparency) {
         for (int seed = 0; seed < 100000; seed++) {
-            if (new Random(seed).nextInt(101) == transparency) { return seed; }
+            if (nextTransparency(new Random(seed)) == transparency) {
+                return seed;
+            }
         }
         throw new AssertionError("No fixture seed for transparency " + transparency);
     }
@@ -237,7 +243,8 @@ public final class BroadcastPortSmokeTest {
             }
         };
         BroadcastContext context = new BroadcastContext(skin, settings, hotbits, () -> 0);
-        BroadcastService service = new BroadcastService();
+        // Keep one paint frame per update so the seeded opacity sequence is independent of GPU timing.
+        BroadcastService service = new BroadcastService(() -> 0L);
         service.enqueue(List.of(new BroadcastService.Request("Orientation", 60, 1)));
         service.start();
         BroadcastVisual visual = new BroadcastVisual(service, context, skin);
@@ -286,7 +293,7 @@ public final class BroadcastPortSmokeTest {
                 source.end();
                 imageBuffer.begin();
                 context.loadPixels();
-                int expectedAlpha = Math.round((100 - expected.nextInt(101)) * 255 / 100f);
+                int expectedAlpha = Math.round((100 - nextTransparency(expected)) * 255 / 100f);
                 require(Math.abs((context.pixels[100] & 255) - expectedAlpha) <= 2,
                         "The temporary image pass accumulated old opacity.");
                 imageBuffer.end();
