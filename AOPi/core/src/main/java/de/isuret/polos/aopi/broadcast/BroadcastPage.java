@@ -46,6 +46,7 @@ public class BroadcastPage extends Table {
     private final TextField intensity;
     private final Label status;
     private final Label current;
+    private final Label targetGv;
     private final Label lastReport;
     private final Table controlHeader = new Table();
     private final Table commandArea = new Table();
@@ -89,6 +90,9 @@ public class BroadcastPage extends Table {
         defaults().growX().spaceBottom(8);
         status = label("Ready.");
         current = label("Idle");
+        targetGv = new Label("Target GV: --", skin, "accent");
+        targetGv.setName("broadcast-target-gv");
+        targetGv.setVisible(false);
         lastReport = label("");
         signature = new TextArea("", skin);
         signature.setName("broadcast-signature");
@@ -354,6 +358,15 @@ public class BroadcastPage extends Table {
     public void update(Consumer<String> notification) {
         service.setSingleRate(settings.isEnabled(Setting.BROADCAST_SINGLE_RATES));
         service.update(settings.isEnabled(Setting.BROADCAST_DELTA_TIME) ? checkVitality : null);
+        boolean monitor = settings.isEnabled(Setting.DYNAMIC_ADJUSTMENTS) && service.isRunning();
+        Integer reading = service.updateTargetGv(monitor, checkVitality);
+        if (monitor) {
+            targetGv.setText("Target GV: " + (reading == null ? "--" : reading));
+        }
+        if (targetGv.isVisible() != monitor) {
+            targetGv.setVisible(monitor);
+            arrangeControls(wideControls);
+        }
         visual.update();
         boolean embedded = settings.isEnabled(Setting.BROADCAST_EMBEDDED);
         if (visual.isVisible() != embedded) {
@@ -410,6 +423,11 @@ public class BroadcastPage extends Table {
         controlHeader.clearChildren();
         if (wide) {
             controlHeader.add(commandArea).growX().minWidth(0).top();
+            if (targetGv.isVisible()) {
+                controlHeader.add(targetGv).top().padLeft(16);
+            } else {
+                controlHeader.add(targetGv).size(0);
+            }
             controlHeader.add(information).width(new com.badlogic.gdx.scenes.scene2d.ui.Value() {
                 @Override
                 public float get(Actor context) {
@@ -418,6 +436,11 @@ public class BroadcastPage extends Table {
             }).top().padLeft(16);
         } else {
             controlHeader.add(commandArea).growX().row();
+            if (targetGv.isVisible()) {
+                controlHeader.add(targetGv).right().row();
+            } else {
+                controlHeader.add(targetGv).size(0).row();
+            }
             controlHeader.add(information).growX();
         }
         invalidateHierarchy();

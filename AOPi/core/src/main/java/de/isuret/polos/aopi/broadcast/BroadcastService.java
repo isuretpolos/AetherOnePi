@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
@@ -46,6 +47,11 @@ public class BroadcastService {
     private final List<Report> reports = new ArrayList<>();
     private boolean running;
     private final Map<String, Future<Integer>> checks = new HashMap<>();
+    private static final long TARGET_INTERVAL = TimeUnit.SECONDS.toNanos(10);
+    private Future<Integer> targetCheck;
+    private long nextTargetCheck;
+    private boolean monitoringTarget;
+    private Integer liveTargetGv;
 
     public record Unit(String id, Request request, long startedNanos, Instant started, int previousSeconds,
                        Integer lastGv) {
@@ -151,6 +157,41 @@ public class BroadcastService {
             active.add(queue.removeFirst().start(now));
         }
         running = !active.isEmpty();
+        if (!running) {
+            resetTargetMonitor();
+        }
+    }
+
+    /** One live reading for the whole broadcast. Each rate keeps its original delta-time target. */
+    public Integer updateTargetGv(boolean enabled, Supplier<Future<Integer>> checkVitality) {
+        if (!enabled || !running) {
+            resetTargetMonitor();
+            return null;
+        }
+        long now = clock.getAsLong();
+        if (!monitoringTarget) {
+            monitoringTarget = true;
+            liveTargetGv = current().targetGv();
+            nextTargetCheck = now + TARGET_INTERVAL;
+        }
+        if (targetCheck == null && now - nextTargetCheck >= 0) {
+            targetCheck = checkVitality.get();
+            nextTargetCheck = now + TARGET_INTERVAL;
+        }
+        if (targetCheck != null && targetCheck.isDone()) {
+            liveTargetGv = targetCheck.state() == Future.State.SUCCESS ? targetCheck.resultNow() : null;
+            targetCheck = null;
+        }
+        return liveTargetGv;
+    }
+
+    private void resetTargetMonitor() {
+        if (targetCheck != null) {
+            targetCheck.cancel(true);
+            targetCheck = null;
+        }
+        monitoringTarget = false;
+        liveTargetGv = null;
     }
 
     public void update() {
@@ -200,6 +241,7 @@ public class BroadcastService {
         }
         active.clear();
         running = false;
+        resetTargetMonitor();
     }
 
     public void stopCurrent() {

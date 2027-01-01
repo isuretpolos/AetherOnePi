@@ -10,7 +10,7 @@ public enum Setting {
     BROADCAST_EMBEDDED("Broadcasting", "broadcast.embedded", "Embedded broadcast view", true,
             "Show broadcasting inside the application instead of a separate window."),
     DYNAMIC_ADJUSTMENTS("Broadcasting", "dynamic.adjustments", "Dynamic adjustments", false,
-            "Recheck general vitality and adjust the broadcast queue."),
+            "Check and display the target GV every 10 seconds during broadcasting."),
     POWER_SWITCH("Broadcasting", "power.switch", "Power switch", false,
             "Enable the original power-switch broadcast mode."),
     SAFETY_SWITCH("Broadcasting", "safety.switch", "Safety switch", true,

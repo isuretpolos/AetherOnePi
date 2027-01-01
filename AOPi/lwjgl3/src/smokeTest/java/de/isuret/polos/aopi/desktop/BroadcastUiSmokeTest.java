@@ -131,6 +131,7 @@ public final class BroadcastUiSmokeTest {
                         require(cases.load(caseId).sessionList().size() == 2, "Duplicate report saved.");
                         click(stage, "broadcast-tab");
                         settings.setEnabled(Setting.BROADCAST_SINGLE_RATES, false);
+                        settings.setEnabled(Setting.DYNAMIC_ADJUSTMENTS, true);
                         field(stage, "broadcast-signature").setText("Sulfur\nCalcarea Carbonica\nLycopodium\nPhosphorus\nPulsatilla\nArsenicum Album\nNatrum Muriaticum\nSepia");
                         click(stage, "broadcast-start");
                         phase = 11;
@@ -140,6 +141,10 @@ public final class BroadcastUiSmokeTest {
                         require(text(stage, "broadcast-current").contains("Active: 8"), "Original eight-unit broadcast mode did not start.");
                         var controls = stage.getRoot().findActor("broadcast-command-area");
                         var information = stage.getRoot().findActor("broadcast-information");
+                        Label target = stage.getRoot().findActor("broadcast-target-gv");
+                        require(target.isVisible() && target.getX() >= controls.getRight()
+                                        && target.getRight() <= information.getX(),
+                                "Target GV must appear between broadcast controls and queue status.");
                         require(information.getX() >= controls.getX() + controls.getWidth(),
                                 "Broadcast status and active count did not move to the upper-right.");
                         var pixels = PixmapScreenshot.capture();
@@ -155,11 +160,14 @@ public final class BroadcastUiSmokeTest {
                         require(field(stage, "broadcast-signature").getStyle().font.getCapHeight() > 16,
                                 "Broadcast input did not follow font size.");
                         settings.setEnabled(Setting.BROADCAST_EMBEDDED, false);
+                        settings.setEnabled(Setting.DYNAMIC_ADJUSTMENTS, false);
                         previewFrame = frames;
                         phase = 13;
                     } else if (phase == 13 && frames > previewFrame + 8) {
                         var windows = desktopWindows();
                         require(windows.size == 9, "Expected the main window and eight rate windows.");
+                        require(!stage.getRoot().findActor("broadcast-target-gv").isVisible(),
+                                "Target GV stayed visible after dynamic adjustments were disabled.");
                         require(!stage.getRoot().findActor("broadcast-visual").isVisible(), "Embedded view still visible.");
                         Lwjgl3Window rate = windows.get(3);
                         require(rate.getListener() instanceof BroadcastWindow, "Missing rate window renderer.");

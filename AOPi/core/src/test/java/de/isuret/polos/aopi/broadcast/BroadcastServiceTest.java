@@ -18,6 +18,33 @@ class BroadcastServiceTest {
     Path directory;
 
     @Test
+    void oneTargetReadingEveryTenSecondsAcrossParallelRates() {
+        AtomicLong time = new AtomicLong();
+        BroadcastService service = new BroadcastService(time::get);
+        service.enqueue(List.of(new BroadcastService.Request("First", 60, 1, 778),
+                new BroadcastService.Request("Second", 60, 1, 778)));
+        service.start();
+        assertEquals(778, service.updateTargetGv(true, () -> fail("Immediate check")));
+        time.set(9_999_999_999L);
+        assertEquals(778, service.updateTargetGv(true, () -> fail("Early check")));
+        time.incrementAndGet();
+        assertEquals(910, service.updateTargetGv(true, () -> CompletableFuture.completedFuture(910)));
+        assertEquals(910, service.updateTargetGv(true, () -> fail("Duplicate check")));
+        assertTrue(service.active().stream().allMatch(unit -> unit.request().targetGv() == 778));
+        time.set(20_000_000_000L);
+        assertEquals(450, service.updateTargetGv(true, () -> CompletableFuture.completedFuture(450)));
+        assertNull(service.updateTargetGv(false, () -> fail("Disabled check")));
+        time.set(40_000_000_000L);
+        assertEquals(778, service.updateTargetGv(true, () -> fail("Check on re-enable")));
+        time.set(50_000_000_000L);
+        var pending = new CompletableFuture<Integer>();
+        service.updateTargetGv(true, () -> pending);
+        service.stopAll();
+        assertTrue(pending.isCancelled());
+        assertNull(service.updateTargetGv(true, () -> fail("Stopped check")));
+    }
+
+    @Test
     void repeatsOnlyUntilStrictlyAboveOriginalTargetAndReportsTotalDuration() {
         AtomicLong time = new AtomicLong();
         BroadcastService service = new BroadcastService(time::get);
