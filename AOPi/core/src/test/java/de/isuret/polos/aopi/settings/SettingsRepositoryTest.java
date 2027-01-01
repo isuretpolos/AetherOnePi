@@ -30,6 +30,7 @@ class SettingsRepositoryTest {
         }
         assertTrue(settings.isEnabled(Setting.SAFETY_SWITCH));
         assertFalse(settings.isEnabled(Setting.POWER_SWITCH));
+        assertFalse(settings.isEnabled(Setting.HIDE_LAST_CASES));
         assertFalse(Files.exists(settingsFile()));
     }
 
@@ -39,12 +40,14 @@ class SettingsRepositoryTest {
         settings.setFontSize(28);
         settings.setEnabled(Setting.ESP32, true);
         settings.setEnabled(Setting.BROADCAST_EMBEDDED, false);
+        settings.setEnabled(Setting.HIDE_LAST_CASES, true);
         repository().save(settings);
 
         ApplicationSettings reloaded = repository().load();
         assertEquals(28, reloaded.getFontSize());
         assertTrue(reloaded.isEnabled(Setting.ESP32));
         assertFalse(reloaded.isEnabled(Setting.BROADCAST_EMBEDDED));
+        assertTrue(reloaded.isEnabled(Setting.HIDE_LAST_CASES));
         assertFalse(Files.exists(directory.resolve("settings.json.tmp")));
     }
 

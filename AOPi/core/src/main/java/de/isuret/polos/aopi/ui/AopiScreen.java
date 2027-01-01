@@ -30,6 +30,7 @@ import de.isuret.polos.aopi.dashboard.ReleaseChecker;
 import de.isuret.polos.aopi.dashboard.DashboardRepository;
 import de.isuret.polos.aopi.dashboard.DashboardState;
 import de.isuret.polos.aopi.settings.ApplicationSettings;
+import de.isuret.polos.aopi.settings.Setting;
 import de.isuret.polos.aopi.settings.SettingsPage;
 import de.isuret.polos.aopi.settings.SettingsRepository;
 import de.isuret.polos.aopi.hotbits.HotbitsBackend;
@@ -69,6 +70,7 @@ public class AopiScreen extends ScreenAdapter {
     private final Table newsColumn = new Table();
     private final Table watchlistColumn = new Table();
     private final Table recentCases = new Table();
+    private final Table lastCasesSection = new Table();
     private final Label newsText = paragraph("");
     private final Label message = new Label("Ready. F11: fullscreen | Esc: return to window", skin, "muted");
     private final TextButton refresh = button("REFRESH", this::refresh);
@@ -205,8 +207,11 @@ public class AopiScreen extends ScreenAdapter {
         newsLinks.addActor(button("Support AOPi on Patreon", () -> openWebsite("https://patreon.com/c/aetherone")));
         newsLinks.addActor(button("VIDEO TUTORIAL", () -> openWebsite("https://www.youtube.com/watch?v=IY3JD9TvtqM")));
         newsColumn.add(newsLinks).growX().padBottom(24).row();
-        newsColumn.add(sectionTitle("LAST CASES")).growX().padBottom(12).row();
-        newsColumn.add(recentCases).growX().row();
+        lastCasesSection.setName("dashboard-last-cases");
+        lastCasesSection.add(sectionTitle("LAST CASES")).growX().padBottom(12).row();
+        lastCasesSection.add(recentCases).growX().row();
+        newsColumn.add(lastCasesSection).growX().row();
+        updateLastCasesVisibility();
 
         columns.top().left();
         arrangeColumns(Gdx.graphics.getWidth());
@@ -310,6 +315,13 @@ public class AopiScreen extends ScreenAdapter {
         return tab;
     }
 
+    private void updateLastCasesVisibility() {
+        boolean visible = !settings.isEnabled(Setting.HIDE_LAST_CASES);
+        lastCasesSection.setVisible(visible);
+        newsColumn.getCell(lastCasesSection).height(visible ? Value.prefHeight : Value.zero);
+        newsColumn.invalidateHierarchy();
+    }
+
     private void selectSettings(boolean selected) {
         imageTab.setChecked(false);
         textTab.setChecked(false);
@@ -323,6 +335,8 @@ public class AopiScreen extends ScreenAdapter {
         analysisTab.setChecked(false);
         if (selected) {
             stage.setScrollFocus(settingsScroll);
+        } else {
+            updateLastCasesVisibility();
         }
         root.invalidateHierarchy();
     }

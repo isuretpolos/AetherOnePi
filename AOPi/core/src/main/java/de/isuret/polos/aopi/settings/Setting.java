@@ -30,7 +30,9 @@ public enum Setting {
     ESP32("Hardware", "trng.esp32", "ESP32 TRNG", false,
             "Allow manual ESP32 serial acquisition on the Hotbits tab."),
     OVERLAY("Appearance", "use.overlay", "Broadcast overlay", true,
-            "Enable the original broadcast visualization overlay.");
+            "Enable the original broadcast visualization overlay."),
+    HIDE_LAST_CASES("Appearance", "hide.last.cases", "Hide LAST CASES", false,
+            "Hide the LAST CASES section on the Dashboard.");
 
     private final String group;
     private final String key;

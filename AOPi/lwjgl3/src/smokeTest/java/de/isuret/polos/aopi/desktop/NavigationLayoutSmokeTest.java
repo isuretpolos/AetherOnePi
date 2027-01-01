@@ -15,6 +15,7 @@ import java.util.List;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import de.isuret.polos.aopi.AopiApplication;
 import de.isuret.polos.aopi.settings.ApplicationSettings;
+import de.isuret.polos.aopi.settings.Setting;
 import de.isuret.polos.aopi.settings.SettingsRepository;
 
 import java.nio.file.Files;
@@ -64,11 +65,17 @@ public final class NavigationLayoutSmokeTest {
                 int step = frames % 18;
                 if (step == 1) {
                     settings.setFontSize(new int[]{14, 24, 32, 32}[scenario]);
+                    settings.setEnabled(Setting.HIDE_LAST_CASES, scenario % 2 == 1);
                     if (scenario == 3) {
                         Gdx.graphics.setWindowedMode(800, 600);
                     }
                     dashboard.fire(new ChangeListener.ChangeEvent());
                 } else if (step == 5) {
+                    Actor lastCases = stage.getRoot().findActor("dashboard-last-cases");
+                    boolean expected = !settings.isEnabled(Setting.HIDE_LAST_CASES);
+                    if (lastCases.isVisible() != expected || (lastCases.getHeight() > 0) != expected) {
+                        throw new AssertionError("LAST CASES visibility or height did not follow the setting.");
+                    }
                     requireVisibleFooter(stage);
                     requireFullHeight(dashboard);
                     dashboardWidth = dashboard.getWidth();

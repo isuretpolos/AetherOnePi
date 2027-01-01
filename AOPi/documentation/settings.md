@@ -48,6 +48,7 @@ All 15 original boolean keys and constructor defaults were reimplemented:
 | Hardware | `trng.infinity` | Off |
 | Hardware | `trng.esp32` | Off |
 | Appearance | `use.overlay` | On |
+| Appearance | `hide.last.cases` | Off |
 
 Each row has a readable label, explanation, stable key, and ON/OFF control.
 The control sits on the left beside its text. Subtly alternating backgrounds
